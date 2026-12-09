@@ -16,7 +16,11 @@ gdy chcesz zmienić dane:
 
 <img width="383" height="600" alt="20261209_192402" src="https://github.com/user-attachments/assets/0a41ceef-3491-4f0a-b7ee-38bbea7e47d8" />
 
-
+Wpisujesz tylko:
+- SSID (klikasz nazwę twojej sieci wifi) 
+- Password (wpisujesz hasło do sieci wifi)
+- API_KEY (wpisujesz unikatowy klucz otrzymany wcześniej z openWeather.org)
+- location_ID (wpisujesz nazwę twojego miasta)
 
 
 dokumentacja w trakcie pracy
