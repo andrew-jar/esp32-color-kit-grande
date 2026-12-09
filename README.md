@@ -1,16 +1,13 @@
-# Color Kit Grande Weather Station
+# Color Kit Grande Weather Station 
+wersja PL
 
-[![Build Status](https://github.com/ThingPulse/esp32-weather-station-touch/actions/workflows/main.yml/badge.svg)](https://github.com/ThingPulse/esp32-weather-station-touch/actions)
 
-Weather station application for the [ThingPulse Color Kit Grande](https://thingpulse.com/product/esp32-wifi-color-display-kit-grande/).
+Weather station application dodano:
+- wifi menager
+- zmiana kolorów
+- zmiana nazw własnych
 
-[![Color Kit Grande with sample application: weather station](https://thingpulse.com/wp-content/uploads/2022/10/ThingPulse-Color-Kit-Grand-with-sample-application.jpg)](https://thingpulse.com/product/esp32-wifi-color-display-kit-grande/)
+<img width="361" height="600" alt="20261209_191555" src="https://github.com/user-attachments/assets/8bb8fe21-4de5-4bc4-a49d-fce34e992c1c" />
 
-## How to use it
+dokumentacja w trakcie pracy
 
-See the documentation at https://docs.thingpulse.com/guides/esp32-color-kit-grande/.
-
-## Service level promise
-
-<table><tr><td><img src="https://thingpulse.com/assets/ThingPulse-open-source-prime.png" width="150">
-</td><td>This is a ThingPulse <em>prime</em> project. See our <a href="https://thingpulse.com/about/open-source-commitment/">open-source commitment declaration</a> for what this means.</td></tr></table>
