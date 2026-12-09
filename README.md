@@ -1,11 +1,20 @@
-# Color Kit Grande Weather Station 
-wersja PL
+# ESP32 Weather Station Touch – opis zmian względem oryginału
 
+Ten projekt bazuje na oryginalnym repozytorium ThingPulse (`esp32-weather-station-touch`), ale został dostosowany pod wygodniejszą konfigurację, polskie realia i codzienne użycie bez edycji kodu.
 
-Weather station application dodano:
-- wifi menager
-- zmiana kolorów
-- zmiana nazw własnych
+## Co zostało zmienione
+
+### 1) Konfiguracja przeniesiona z kodu do pamięci urządzenia
+- Usunięto konieczność wpisywania SSID/hasła Wi‑Fi oraz API key OpenWeatherMap bezpośrednio w plikach źródłowych.
+- Dodano trwały zapis konfiguracji w NVS (Preferences), dzięki czemu ustawienia pozostają po restarcie.
+
+### 2) Dodany portal konfiguracyjny (WiFiManager)
+- Gdy urządzenie nie może połączyć się z Wi‑Fi (lub na żądanie użytkownika), uruchamiany jest portal konfiguracji.
+- W portalu można ustawić:
+  - dane sieci Wi‑Fi,
+  - klucz API OpenWeatherMap,
+  - lokalizację (nazwa miasta lub ID miasta OpenWeatherMap).
+
 
 <img width="361" height="600" alt="20261209_191555" src="https://github.com/user-attachments/assets/8bb8fe21-4de5-4bc4-a49d-fce34e992c1c" />
 
@@ -16,14 +25,37 @@ gdy chcesz zmienić dane:
 
 <img width="383" height="600" alt="20261209_192402" src="https://github.com/user-attachments/assets/0a41ceef-3491-4f0a-b7ee-38bbea7e47d8" />
 
-Wpisujesz tylko:
-- SSID (klikasz nazwę twojej sieci wifi) 
-- Password (wpisujesz hasło do sieci wifi)
-- API_KEY (wpisujesz unikatowy klucz otrzymany wcześniej z openWeather.org)
-- location_ID (wpisujesz nazwę twojego miasta)
+
+### 3) Tryb „konfiguracja z przycisku”
+- Dodano obsługę długiego przytrzymania przycisku BOOT, które otwiera portal ustawień w dowolnym momencie.
+- Na ekranie wyświetlana jest instrukcja połączenia i adres konfiguracyjny (192.168.4.1).
+
+### 4) Lokalizacja: miasto po nazwie albo ID
+- W oryginale używany był głównie stały ID lokalizacji.
+- Tutaj działa zarówno:
+  - ID miasta (np. `3101950`),
+  - jak i nazwa miasta (np. `Bytom,PL`) — z poprawnym kodowaniem URL.
+
+### 5) Dostosowanie językowe i wizualne pod PL
+- Zmieniono język danych pogodowych na polski.
+- Spolszczono etykiety dni tygodnia i nazwy związane z astronomią.
+- Dodano normalizację polskich znaków diakrytycznych tam, gdzie renderer czcionek mógł mieć z nimi problem.
+- Wprowadzono drobne poprawki w UI (kolory i czytelność wybranych elementów).
+
+### 6) Aktualizacja ustawień projektu i zależności
+- Zmieniono część wersji bibliotek/platformy w `platformio.ini`.
+- Dodano rekomendacje rozszerzeń VS Code oraz opcjonalne pliki pomocnicze (`.optional`).
+- Uporządkowano część plików tłumaczeń (usunięto nieużywane warianty).
+
+## Efekt końcowy
+
+W porównaniu do oryginału projekt jest bardziej „użytkowy”:
+- łatwiejszy do uruchomienia bez grzebania w kodzie,
+- wygodniejszy w utrzymaniu (zmiana ustawień z poziomu portalu),
+- lepiej dopasowany do polskiego użytkownika i lokalnych danych pogodowych.
 
 
-dokumentacja w trakcie pracy
+
 
 Pozdrawiam
 Andrzej J.
