@@ -85,6 +85,22 @@ const uint8_t NUMBER_OF_MOON_IMAGES = 32;
 #define TFT_ROTATION 2//2
 // all other TFT_xyz flags are defined in platformio.ini as PIO build flags
 
+// Touch screen type, set here (not in the portal; the portal only holds what changes with the network):
+// TOUCH_FT6236  = capacitive on I2C (ThingPulse Color Kit Grande)
+// TOUCH_XPT2046 = resistive on SPI (wiring in platformio.ini, TFT_eSPI's driver), calibrated on the first start
+// TOUCH_NONE    = no touch, the settings portal is then opened with the BOOT button only
+#define TOUCH_NONE 0
+#define TOUCH_FT6236 1
+#define TOUCH_XPT2046 2
+#define TOUCH_TYPE TOUCH_NONE
+
+// XPT2046 only: on the first start (or after TFT_ROTATION changes) the display asks to touch the marked corners. The
+// result is saved in flash (NVS), so this happens only once. Set to true to force a new calibration at every boot.
+#define TOUCH_CALIBRATE_ON_BOOT false
+// uncomment to log the touch coordinates to the serial monitor
+// #define TOUCH_DEBUG
+
+// FT6236 only
 // 0: portrait, on/off switch right side -> 0/0 top left
 // 1: landscape, on/off switch at the top -> 0/0 top left
 #define TOUCH_ROTATION 0

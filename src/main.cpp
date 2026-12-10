@@ -49,7 +49,9 @@ Scheduler scheduler;
 // ----------------------------------------------------------------------------
 // Function prototypes (declarations)
 // ----------------------------------------------------------------------------
-bool buttonHeld(uint32_t holdMs, uint32_t windowMs);
+bool confirmTouchCalibration();
+bool configInputActive();
+bool configInputHeld(uint32_t holdMs, uint32_t windowMs);
 void checkConfigButton();
 void drawAstro();
 void drawConfigPortalInfo(const char *apName, const char *apPassword);
@@ -84,13 +86,14 @@ void setup(void) {
   pinMode(CONFIG_BUTTON_PIN, INPUT_PULLUP);
 
   initJpegDecoder();
-  initTouchScreen(&ts);
   initTft(&tft);
   timeSprite.createSprite(timeSpritePos.width, timeSpritePos.height);
-  logDisplayDebugInfo(&tft);
 
   initFileSystem();
   initOpenFontRender();
+  // after the fonts: the XPT2046 calibration prompt is drawn with them
+  initTouchScreen(&ts, &tft, confirmTouchCalibration);
+  logDisplayDebugInfo(&tft);
 
   scheduler.init();
   scheduler.addTask(clockTask);
@@ -110,16 +113,14 @@ void loop(void) {
 
   checkConfigButton();
 
-  // if (ts.touched()) {
-  //   TS_Point p = ts.getPoint();
-
-  //   uint16_t touchX = p.x;
-  //   uint16_t touchY = p.y;
-
-  //   log_d("Touch coordinates: x=%d, y=%d", touchX, touchY);
-  //   // Debouncing; avoid returning the same touch multiple times.
-  //   delay(50);
-  // }
+#ifdef TOUCH_DEBUG
+  uint16_t touchX, touchY;
+  if (readTouch(&ts, &tft, &touchX, &touchY)) {
+    log_i("Touch coordinates: x=%d, y=%d", touchX, touchY);
+    // Debouncing; avoid returning the same touch multiple times.
+    delay(50);
+  }
+#endif
   scheduler.execute();
 }
 
@@ -129,12 +130,18 @@ void loop(void) {
 // Functions
 // ----------------------------------------------------------------------------
 
-// Returns true if the config button is held down for holdMs within windowMs.
-bool buttonHeld(uint32_t holdMs, uint32_t windowMs) {
+// True while the BOOT button is pressed or (if a touch screen is configured) the display is touched.
+bool configInputActive() {
+  uint16_t x, y;
+  return digitalRead(CONFIG_BUTTON_PIN) == LOW || readTouch(&ts, &tft, &x, &y);
+}
+
+// Returns true if the BOOT button or the touch screen is held for holdMs within windowMs.
+bool configInputHeld(uint32_t holdMs, uint32_t windowMs) {
   unsigned long start = millis();
   unsigned long pressedSince = 0;
   while (millis() - start < windowMs) {
-    if (digitalRead(CONFIG_BUTTON_PIN) == LOW) {
+    if (configInputActive()) {
       if (pressedSince == 0) pressedSince = millis();
       if (millis() - pressedSince >= holdMs) return true;
     } else {
@@ -145,13 +152,31 @@ bool buttonHeld(uint32_t holdMs, uint32_t windowMs) {
   return false;
 }
 
-// Long press on the config button opens the configuration portal at any time.
+// Long press on the BOOT button or the touch screen opens the configuration portal at any time.
 void checkConfigButton() {
-  if (digitalRead(CONFIG_BUTTON_PIN) == LOW && buttonHeld(CONFIG_BUTTON_HOLD_MS, CONFIG_BUTTON_HOLD_MS + 500)) {
+  if (configInputActive() && configInputHeld(CONFIG_BUTTON_HOLD_MS, CONFIG_BUTTON_HOLD_MS + 500)) {
     startWiFi(true, drawConfigPortalInfo);
     // refresh everything, using the (possibly changed) settings
     lastUpdateMillis = 0;
   }
+}
+
+// Shown before the XPT2046 calibration. Holding BOOT skips it (touch screen unused until the next restart), e.g. if no
+// such touch screen is connected.
+bool confirmTouchCalibration() {
+  tft.fillScreen(TFT_BLACK);
+  ofr.setFontSize(24);
+  ofr.cdrawString("Touch calibration", centerWidth, 100);
+  ofr.setFontSize(18);
+  ofr.cdrawString("Touch the marked corners", centerWidth, 160);
+  ofr.cdrawString("No touch screen?", centerWidth, 230);
+  ofr.cdrawString("Hold BOOT now", centerWidth, 260);
+  unsigned long start = millis();
+  while (millis() - start < 5000) {
+    if (digitalRead(CONFIG_BUTTON_PIN) == LOW) return false;
+    delay(20);
+  }
+  return true;
 }
 
 void drawConfigPortalInfo(const char *apName, const char *apPassword) {
@@ -409,9 +434,10 @@ void repaint() {
     if (firstRun) {
       // short window right after startup to enter the settings
       ofr.setFontSize(16);
-      ofr.cdrawString("Hold BOOT for settings", centerWidth, 300);
+      ofr.cdrawString(TOUCH_TYPE == TOUCH_NONE ? "Hold BOOT for settings" : "Hold BOOT or touch for settings",
+                      centerWidth, 300);
     }
-    bool wantPortal = firstRun && buttonHeld(CONFIG_BUTTON_HOLD_MS, 4000);
+    bool wantPortal = firstRun && configInputHeld(CONFIG_BUTTON_HOLD_MS, 4000);
     if (!startWiFi(wantPortal, drawConfigPortalInfo)) {
       drawProgress("WiFi failed, retrying...", 10);
       delay(5000);
@@ -464,7 +490,7 @@ void updateData(boolean updateProgressBar) {
   }
   delete currentWeatherClient;
   currentWeatherClient = nullptr;
-  log_i("Current weather in %s: %s, %.1f°", currentWeather.cityName, currentWeather.description.c_str(), currentWeather.feelsLike);
+  log_i("Current weather in %s: %s, %.1f°", currentWeather.cityName.c_str(), currentWeather.description.c_str(), currentWeather.feelsLike);
 
   if(updateProgressBar) drawProgress("Updating forecast...", 90);
   OpenWeatherMapForecast *forecastClient = new OpenWeatherMapForecast();

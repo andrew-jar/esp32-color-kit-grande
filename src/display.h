@@ -4,8 +4,10 @@
 #pragma once
 
 #include <FT6236.h>
+#include <Preferences.h>
 #include <TFT_eSPI.h>
 
+#include "config.h"
 #include "settings.h"
 
 // The library defines the type "setup_t" as a struct
@@ -34,13 +36,75 @@ void initTft(TFT_eSPI *tft) {
   tft->fillScreen(TFT_BLACK);
 }
 
-void initTouchScreen(FT6236 *ts) {
-  if (ts->begin(TOUCH_SENSITIVITY, TOUCH_SDA, TOUCH_SCL)) {
-    log_i("Capacitive touch started.");
+// Set to false if the XPT2046 calibration was skipped, the touch screen is then unused until the next restart.
+bool touchAvailable = TOUCH_TYPE != TOUCH_NONE;
+
+// Called before a (blocking) XPT2046 calibration, return false to skip it.
+typedef bool (*CalibrationPrompt)();
+
+// The XPT2046 calibration is stored in NVS flash. It's specific to the TFT rotation, a rotation change triggers a new one.
+void initXpt2046(TFT_eSPI *tft, CalibrationPrompt confirmCalibration) {
+  uint16_t calData[5];
+  Preferences prefs;
+  prefs.begin("touch", false);
+
+  bool calibrated = !TOUCH_CALIBRATE_ON_BOOT &&
+                    prefs.getUChar("rotation", 255) == TFT_ROTATION &&
+                    prefs.getBytes("cal", calData, sizeof(calData)) == sizeof(calData);
+  if (calibrated) {
+    log_i("Touch calibration loaded from flash.");
   } else {
-    log_e("Failed to start the capacitive touchscreen.");
+    if (confirmCalibration != nullptr && !confirmCalibration()) {
+      prefs.end();
+      touchAvailable = false;
+      log_w("Touch calibration skipped, touch screen not used.");
+      return;
+    }
+    log_i("Touch calibration required, touch the marked corners.");
+    tft->fillScreen(TFT_BLACK);
+    tft->calibrateTouch(calData, TFT_MAGENTA, TFT_BLACK, 15);
+    prefs.putBytes("cal", calData, sizeof(calData));
+    prefs.putUChar("rotation", TFT_ROTATION);
+    log_i("Touch calibration saved: {%d, %d, %d, %d, %d}", calData[0], calData[1], calData[2], calData[3], calData[4]);
+    tft->fillScreen(TFT_BLACK);
   }
-  ts->setRotation(TOUCH_ROTATION);
+  prefs.end();
+
+  tft->setTouch(calData);
+  log_i("Resistive XPT2046 touch started (CS pin %d).", TOUCH_CS);
+}
+
+// Initialises the touch controller selected by TOUCH_TYPE in settings.h.
+void initTouchScreen(FT6236 *ts, TFT_eSPI *tft, CalibrationPrompt confirmCalibration = nullptr) {
+  if (TOUCH_TYPE == TOUCH_FT6236) {
+    if (ts->begin(TOUCH_SENSITIVITY, TOUCH_SDA, TOUCH_SCL)) {
+      log_i("Capacitive touch started.");
+    } else {
+      log_e("Failed to start the capacitive touchscreen.");
+    }
+    ts->setRotation(TOUCH_ROTATION);
+  } else if (TOUCH_TYPE == TOUCH_XPT2046) {
+    initXpt2046(tft, confirmCalibration);
+  } else {
+    log_i("No touch screen configured.");
+  }
+}
+
+// Returns true and the screen coordinates if the display is currently touched.
+bool readTouch(FT6236 *ts, TFT_eSPI *tft, uint16_t *x, uint16_t *y) {
+  if (!touchAvailable) {
+    return false;
+  }
+  if (TOUCH_TYPE == TOUCH_FT6236) {
+    if (!ts->touched()) {
+      return false;
+    }
+    TS_Point p = ts->getPoint();
+    *x = p.x;
+    *y = p.y;
+    return true;
+  }
+  return tft->getTouch(x, y);
 }
 
 void logDisplayDebugInfo(TFT_eSPI *tft) {
@@ -69,12 +133,17 @@ void logDisplayDebugInfo(TFT_eSPI *tft) {
   log_i("");
   log_i("Touch screen info");
   log_i("===========================");
-  // ESP-IDF-logging equivalent to ts.debug(), this required to copy the ts.readRegister8() function as it's private
-  log_i("Vendor ID:         0x%02x", readRegister8(FT6236_REG_VENDID));
-  log_i("Chip ID:           0x%02x", readRegister8(FT6236_REG_CHIPID));
-  log_i("Firmware version:  %d", readRegister8(FT6236_REG_FIRMVERS));
-  log_i("Point rate:        %dHz", readRegister8(FT6236_REG_POINTRATE));
-  log_i("Sensitivity:       %d (threshold)", readRegister8(FT6236_REG_THRESHHOLD));
+  log_i("Type:              %s", TOUCH_TYPE == TOUCH_FT6236 ? "FT6236" : TOUCH_TYPE == TOUCH_XPT2046 ? "XPT2046" : "none");
+  if (TOUCH_TYPE == TOUCH_FT6236) {
+    // ESP-IDF-logging equivalent to ts.debug(), this required to copy the ts.readRegister8() function as it's private
+    log_i("Vendor ID:         0x%02x", readRegister8(FT6236_REG_VENDID));
+    log_i("Chip ID:           0x%02x", readRegister8(FT6236_REG_CHIPID));
+    log_i("Firmware version:  %d", readRegister8(FT6236_REG_FIRMVERS));
+    log_i("Point rate:        %dHz", readRegister8(FT6236_REG_POINTRATE));
+    log_i("Sensitivity:       %d (threshold)", readRegister8(FT6236_REG_THRESHHOLD));
+  } else if (TOUCH_TYPE == TOUCH_XPT2046) {
+    log_i("Interface:         SPI, CS pin %d", TOUCH_CS);
+  }
 }
 
 uint8_t readRegister8(uint8_t reg) {
