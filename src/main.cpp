@@ -6,7 +6,7 @@
 #include <OpenFontRender.h>
 #include <TJpg_Decoder.h>
 
-#include "fonts/open-sans.h"
+#include "fonts/open-sans-pl.h"
 #include "GfxUi.h"
 
 #include <JsonListener.h>
@@ -221,8 +221,11 @@ void drawCurrentWeather() {
 
   // condition string
   ofr.setFontSize(24);
-  text = removePolishChars(currentWeather.description);
-  ofr.cdrawString(text.c_str(), centerWidth, 95, TFT_YELLOW, TFT_BLACK);
+  const char *weatherDescriptionText = currentWeather.description.c_str();
+#ifdef WEATHER_DESCRIPTION_TEST_TEXT
+  weatherDescriptionText = WEATHER_DESCRIPTION_TEST_TEXT;
+#endif
+  ofr.cdrawString(weatherDescriptionText, centerWidth, 95, TFT_YELLOW, TFT_BLACK);
 
   // temperature incl. symbol, slightly shifted to the right to find better balance due to the ° symbol
   ofr.setFontSize(48);
@@ -309,7 +312,7 @@ void drawTimeAndDate() {
   // Time
   ofr.setFontSize(48);
   // centering that string would look optically odd for 12h times -> manage pos manually
-  ofr.drawString(getCurrentTimestamp(UI_TIME_FORMAT).c_str(), timePosX, 25);
+  ofr.drawString(getCurrentTimestamp(UI_TIME_FORMAT).c_str(), timePosX, 33);
   timeSprite.pushSprite(timeSpritePos.x, timeSpritePos.y);
 
   // set the drawer back since we temporarily changed it to the time sprite above
@@ -362,7 +365,7 @@ void initJpegDecoder() {
 }
 
 void initOpenFontRender() {
-  ofr.loadFont(opensans, sizeof(opensans));
+  ofr.loadFont(binaryttf, sizeof(binaryttf));
   ofr.setDrawer(tft);
   ofr.setFontColor(TFT_WHITE);
   ofr.setBackgroundColor(TFT_BLACK);

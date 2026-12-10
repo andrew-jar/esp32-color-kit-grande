@@ -53,6 +53,7 @@ bool IS_METRIC = true;
 const String DISPLAYED_LOCATION_NAME = "Bytom";
 
 
+
 // ****************************************************************************
 // System settings - do not modify unless you understand what you are doing!
 // ****************************************************************************
