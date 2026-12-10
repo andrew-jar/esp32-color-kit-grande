@@ -7,5 +7,5 @@ const String WEEKDAYS[] = {"Niedziela", "Poniedziałek", "Wtorek", "Środa", "Cz
 const String WEEKDAYS_ABBR[] = {"NIE", "PON", "WTO", "ŚRO", "CZW", "PIĄ", "SOB"};
 
 const String SUN_MOON_LABEL[] = {"Słońce", "Księżyc"};
-const String MOON_PHASES[] = {"Nów Księżyca", "Przybywający sierp", "Pierwsza kwadra", "Przybywający garb",
-                              "Pełnia Księżyca", "Ubywający garb", "Trzecia kwadra", "Ubywający sierp"};
+const String MOON_PHASES[] = {"Nów", "Sierp przybywający", "Pierwsza kwadra", "Garb przybywający",
+                              "Pełnia", "Garb ubywający", "Ostatnia kwadra", "Sierp ubywający"};
