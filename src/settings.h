@@ -137,4 +137,4 @@ const uint8_t forecastHoursUtc[] = {0, 3, 6, 9, 12, 15, 18, 21};
 #define NUMBER_OF_DAY_FORECASTS 4
 
 #define APP_NAME "ESP32 Weather Station Touch"
-#define VERSION "1.0.4"
+#define VERSION "1.0.9"
