@@ -1,11 +1,11 @@
 #pragma once
 
 // Supported languages: https://openweathermap.org/current#multi
-const String OPEN_WEATHER_MAP_LANGUAGE = "pl";
+const String OPEN_WEATHER_MAP_LANGUAGE = "en";
 
-const String WEEKDAYS[] = {"Niedziela", "Poniedzialek", "Wtorek", "Sroda", "Czwartek", "Piatek", "Sobota"};
-const String WEEKDAYS_ABBR[] = {"NIE", "PON", "WTO", "SRO", "CZW", "PIA", "SOB"};
+const String WEEKDAYS[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
+const String WEEKDAYS_ABBR[] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
 
-const String SUN_MOON_LABEL[] = {"Slonce", "Ksiezyc"};
-const String MOON_PHASES[] = {"Now ksiezyca", "Przybywajacy Polksiezyc", "Pierwsza kwadra", "Przybywajacy garb",
-                              "Pelnia ksiezyca", "Ubywajacy garb", "Trzecia kwadra", "Ubywajacy Sierp Ksiezyca"};
+const String SUN_MOON_LABEL[] = {"Sun", "Moon"};
+const String MOON_PHASES[] = {"New Moon", "Waxing Crescent", "First Quarter", "Waxing Gibbous",
+                              "Full Moon", "Waning Gibbous", "Third quarter", "Waning Crescent"};

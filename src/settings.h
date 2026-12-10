@@ -9,9 +9,20 @@
 // ****************************************************************************
 // User settings
 // ****************************************************************************
-// language settings are in translations/texts_*.h
-#include "translations/texts_en.h"
-//#include "translations/texts_de.h"
+// Language selection (exactly one should be enabled)
+#define LANGUAGE_PL
+// #define LANGUAGE_EN
+// #define LANGUAGE_DE
+
+#if defined(LANGUAGE_PL)
+  #include "translations/texts_pl.h"
+#elif defined(LANGUAGE_EN)
+  #include "translations/texts_en.h"
+#elif defined(LANGUAGE_DE)
+  #include "translations/texts_de.h"
+#else
+  #error "Select language in settings.h (LANGUAGE_PL / LANGUAGE_EN / LANGUAGE_DE)"
+#endif
 
 // WiFi credentials, OpenWeatherMap API key and location are NOT stored in the code: they are entered
 // in the WiFiManager configuration portal and stored in flash (see connectivity.h).
