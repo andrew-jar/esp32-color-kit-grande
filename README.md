@@ -16,7 +16,8 @@ Ten projekt bazuje na oryginalnym repozytorium ThingPulse (`esp32-weather-statio
   - lokalizację (nazwa miasta lub ID miasta OpenWeatherMap).
 
 
-<img width="361" height="600" alt="20261209_191555" src="https://github.com/user-attachments/assets/8bb8fe21-4de5-4bc4-a49d-fce34e992c1c" />
+<img width="356" height="600" alt="20261210_092717" src="https://github.com/user-attachments/assets/aa2769f7-0438-4d12-9646-dc85d3ba7035" />
+
 
 gdy chcesz zmienić dane:
 
@@ -39,7 +40,7 @@ gdy chcesz zmienić dane:
 ### 5) Dostosowanie językowe i wizualne pod PL
 - Zmieniono język danych pogodowych na polski.
 - Spolszczono etykiety dni tygodnia i nazwy związane z astronomią.
-- Dodano normalizację polskich znaków diakrytycznych tam, gdzie renderer czcionek mógł mieć z nimi problem.
+- Dodano font z obsługą polskich znaków (ą, ć, ę, ł, ń, ó, ś, ź, ż), dzięki czemu teksty mogą być wyświetlane bez transliteracji.
 - Wprowadzono drobne poprawki w UI (kolory i czytelność wybranych elementów).
 
 ### 6) Aktualizacja ustawień projektu i zależności
