@@ -31,24 +31,61 @@ gdy chcesz zmienić dane:
 <img width="515" height="600" alt="2026-12-10_093957" src="https://github.com/user-attachments/assets/7fc62d7b-88bd-4282-a523-dc7285943018" />
 
 
-### 3) Tryb „konfiguracja z przycisku”
-- Dodano obsługę długiego przytrzymania przycisku BOOT, które otwiera portal ustawień w dowolnym momencie.
+### 3) Tryb „konfiguracja z przycisku lub ekranu”
+- Dodano obsługę długiego przytrzymania (2 s) przycisku BOOT, które otwiera portal ustawień w dowolnym momencie.
+- Jeśli włączony jest dotyk, portal otwiera także przytrzymanie ekranu przez 2 s.
 - Na ekranie wyświetlana jest instrukcja połączenia i adres konfiguracyjny (192.168.4.1).
 
-### 4) Lokalizacja: miasto po nazwie albo ID
+### 4) Obsługa dotyku (FT6236 i XPT2046)
+Typ dotyku wybiera się raz w pliku `src/settings.h` (to ustawienie kompilacji, nie zmienia się razem z siecią Wi‑Fi):
+
+```cpp
+#define TOUCH_TYPE TOUCH_FT6236   // lub TOUCH_XPT2046, lub TOUCH_NONE
+```
+
+| Wartość | Opis |
+|---|---|
+| `TOUCH_FT6236` | domyślnie, dotyk pojemnościowy na I2C (oryginalny zestaw ThingPulse Color Kit Grande) |
+| `TOUCH_XPT2046` | dotyk rezystancyjny na SPI (np. moduł ILI9488 3.5" z dotykiem) |
+| `TOUCH_NONE` | bez dotyku, portal ustawień otwiera się tylko przyciskiem BOOT |
+
+**XPT2046 – kalibracja:** przy pierwszym uruchomieniu ekran prosi o dotknięcie zaznaczonych rogów. Wynik zapisuje się w pamięci flash, więc kalibracja jest jednorazowa (powtórzy się po zmianie `TFT_ROTATION`). Jeśli dotyku fizycznie nie ma, przytrzymaj BOOT podczas komunikatu „Touch calibration” – kalibracja zostanie pominięta. Nową kalibrację przy każdym starcie wymusisz przez `TOUCH_CALIBRATE_ON_BOOT true`. Odkomentowanie `TOUCH_DEBUG` wypisuje współrzędne dotyku w monitorze szeregowym.
+
+**XPT2046 – podłączenie do ESP32** (dotyk współdzieli linie SPI z wyświetlaczem, osobny jest tylko `T_CS`):
+
+| Pin modułu | GPIO ESP32 |
+|---|---|
+| T_IRQ | niepodłączony |
+| T_DO | 19 (MISO) |
+| T_DIN | 18 (MOSI) |
+| T_CS | 21 (`TOUCH_CS`) |
+| T_CLK | 5 (SCLK) |
+| SDO(MISO) | niepodłączony |
+| LED | 32 |
+| SCK | 5 |
+| SDI(MOSI) | 18 |
+| DC | 2 |
+| RESET | 4 |
+| CS | 15 |
+| GND / VCC | GND / 3.3V |
+
+Piny SDA/SCL (GPIO23/22) dotyczą wyłącznie FT6236.
+
+### 5) Lokalizacja: miasto po nazwie albo ID
 - W oryginale używany był głównie stały ID lokalizacji.
 - Tutaj działa zarówno:
   - ID miasta (np. `3101950`),
   - jak i nazwa miasta (np. `Bytom,PL`) — z poprawnym kodowaniem URL.
 
-### 5) Dostosowanie językowe i wizualne pod PL
+### 6) Dostosowanie językowe i wizualne pod PL
 - Zmieniono język danych pogodowych na polski.
 - Spolszczono etykiety dni tygodnia i nazwy związane z astronomią.
 - Dodano font z obsługą polskich znaków (ą, ć, ę, ł, ń, ó, ś, ź, ż), dzięki czemu teksty mogą być wyświetlane bez transliteracji.
 - Wprowadzono drobne poprawki w UI (kolory i czytelność wybranych elementów).
 
-### 6) Aktualizacja ustawień projektu i zależności
+### 7) Aktualizacja ustawień projektu i zależności
 - Zmieniono część wersji bibliotek/platformy w `platformio.ini`.
+- Naprawiono GitHub Actions (CI): runner `ubuntu-24.04`, Python 3.11, nowsze wersje akcji oraz biblioteka `ESP8266 Weather Station` w wersji `~2.3.0`.
 - Dodano rekomendacje rozszerzeń VS Code oraz opcjonalne pliki pomocnicze (`.optional`).
 - Uporządkowano część plików tłumaczeń (usunięto nieużywane warianty).
 
