@@ -1,3 +1,4 @@
+
 # ESP32 Weather Station Touch – opis zmian względem oryginału
 
 Ten projekt bazuje na oryginalnym repozytorium ThingPulse (`esp32-weather-station-touch`), ale został dostosowany pod wygodniejszą konfigurację, polskie realia i codzienne użycie bez edycji kodu.
@@ -25,6 +26,9 @@ gdy chcesz zmienić dane:
 
 
 <img width="383" height="600" alt="20261209_192402" src="https://github.com/user-attachments/assets/0a41ceef-3491-4f0a-b7ee-38bbea7e47d8" />
+
+
+<img width="515" height="600" alt="2026-12-10_093957" src="https://github.com/user-attachments/assets/7fc62d7b-88bd-4282-a523-dc7285943018" />
 
 
 ### 3) Tryb „konfiguracja z przycisku”
