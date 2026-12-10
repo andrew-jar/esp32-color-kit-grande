@@ -1,4 +1,5 @@
 
+
 # ESP32 Weather Station Touch – opis zmian względem oryginału
 
 Ten projekt bazuje na oryginalnym repozytorium ThingPulse (`esp32-weather-station-touch`), ale został dostosowany pod wygodniejszą konfigurację, polskie realia i codzienne użycie bez edycji kodu.
@@ -68,6 +69,11 @@ Typ dotyku wybiera się raz w pliku `src/settings.h` (to ustawienie kompilacji, 
 | RESET | 4 |
 | CS | 15 |
 | GND / VCC | GND / 3.3V |
+
+
+
+<img width="650" height="400" alt="schemat" src="https://github.com/user-attachments/assets/3eafecab-6c6d-4574-a16e-5219712949bd" />
+
 
 Piny SDA/SCL (GPIO23/22) dotyczą wyłącznie FT6236.
 
