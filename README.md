@@ -20,6 +20,7 @@ Ten projekt bazuje na oryginalnym repozytorium ThingPulse (`esp32-weather-statio
 
 <img width="356" height="600" alt="20261210_092717" src="https://github.com/user-attachments/assets/aa2769f7-0438-4d12-9646-dc85d3ba7035" />
 
+
 <img width="353" height="600" alt="20261211_191323" src="https://github.com/user-attachments/assets/41ce4f7e-c1d9-4319-b517-71e4ca1cd4ef" />
 
 
