@@ -9,3 +9,8 @@ const String WEEKDAYS_ABBR[] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"}
 const String SUN_MOON_LABEL[] = {"Sun", "Moon"};
 const String MOON_PHASES[] = {"New Moon", "Waxing Crescent", "First Quarter", "Waxing Gibbous",
                               "Full Moon", "Waning Gibbous", "Third quarter", "Waning Crescent"};
+
+const String CHART_TITLE = "3-day forecast";
+const String CHART_TEMPERATURE = "Temperature";
+const String CHART_PRESSURE = "Pressure";
+const String CHART_BACK_HINT = "Touch to go back";

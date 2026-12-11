@@ -21,9 +21,6 @@ Ten projekt bazuje na oryginalnym repozytorium ThingPulse (`esp32-weather-statio
 <img width="356" height="600" alt="20261210_092717" src="https://github.com/user-attachments/assets/aa2769f7-0438-4d12-9646-dc85d3ba7035" />
 
 
-<img width="353" height="600" alt="20261211_191323" src="https://github.com/user-attachments/assets/41ce4f7e-c1d9-4319-b517-71e4ca1cd4ef" />
-
-
 
 gdy chcesz zmienić dane:
 
@@ -38,8 +35,11 @@ gdy chcesz zmienić dane:
 
 ### 3) Tryb „konfiguracja z przycisku lub ekranu”
 - Dodano obsługę długiego przytrzymania (2 s) przycisku BOOT, które otwiera portal ustawień w dowolnym momencie.
-- Jeśli włączony jest dotyk, portal otwiera także przytrzymanie ekranu przez 5 s (`TOUCH_SETTINGS_HOLD_MS`). Krótkie dotknięcie (do 1 s, `TOUCH_TAP_MAX_MS`) odświeża pogodę od razu, nie częściej niż co 10 s (`TOUCH_REFRESH_COOLDOWN_MS`).
+- Jeśli włączony jest dotyk, portal otwiera także przytrzymanie ekranu przez 5 s (`TOUCH_SETTINGS_HOLD_MS`). Krótkie dotknięcie (do 1 s, `TOUCH_TAP_MAX_MS`) w dolnej połowie ekranu odświeża pogodę od razu, nie częściej niż co 10 s (`TOUCH_REFRESH_COOLDOWN_MS`).
+- Krótkie dotknięcie w górnej połowie ekranu otwiera ekran „Prognoza 3-dniowa” z wykresami temperatury i ciśnienia (24 punkty co 3 h, `CHART_FORECAST_POINTS`), z automatyczną skalą osi Y i nazwami dni na osi X. Dotknięcie w dowolnym miejscu wraca na ekran główny.
 - Na ekranie wyświetlana jest instrukcja połączenia i adres konfiguracyjny (192.168.4.1).
+
+<img width="353" height="600" alt="20261211_191323" src="https://github.com/user-attachments/assets/41ce4f7e-c1d9-4319-b517-71e4ca1cd4ef" />
 
 ### 4) Obsługa dotyku (FT6236 i XPT2046)
 Typ dotyku wybiera się raz w pliku `src/settings.h` (to ustawienie kompilacji, nie zmienia się razem z siecią Wi‑Fi):

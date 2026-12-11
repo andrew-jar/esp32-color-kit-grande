@@ -36,6 +36,8 @@ GfxUi ui = GfxUi(&tft, &ofr);
 // time management variables
 unsigned long lastTimeSyncMillis = 0;
 unsigned long lastUpdateMillis = 0;
+// true while the chart screen is shown instead of the main screen
+bool chartScreenActive = false;
 
 const int16_t centerWidth = tft.width() / 2;
 
@@ -55,6 +57,8 @@ void checkConfigButton();
 void checkTouch();
 void openConfigPortal();
 void drawMainScreen();
+void drawChartScreen();
+void drawLineChart(int16_t top, const char *title, const float *values, uint8_t count, uint16_t color);
 void drawAstro();
 void drawConfigPortalInfo(const char *apName, const char *apPassword);
 void drawCurrentWeather();
@@ -173,18 +177,21 @@ void checkConfigButton() {
   }
 }
 
-// Touch screen, evaluated without blocking: a short tap refreshes the weather, a long hold opens the configuration portal.
+// Touch screen, evaluated without blocking. Main screen: a short tap in the upper half opens the chart screen, in the
+// lower half it refreshes the weather. Chart screen: a short tap goes back. A long hold opens the configuration portal.
 void checkTouch() {
   const unsigned long MIN_TAP_MS = 40;       // shorter touches are noise
   const unsigned long RELEASE_DEBOUNCE_MS = 100; // the controller may drop out briefly during a press
   static unsigned long touchStart = 0;
   static unsigned long lastTouchSeen = 0;
+  static uint16_t lastTouchY = 0;
   static bool hintShown = false;
 
   uint16_t x, y;
   unsigned long now = millis();
   if (readTouch(&ts, &tft, &x, &y)) {
     lastTouchSeen = now;
+    lastTouchY = y;
     if (touchStart == 0) touchStart = now;
     unsigned long held = now - touchStart;
     if (held >= TOUCH_SETTINGS_HOLD_MS) {
@@ -207,11 +214,17 @@ void checkTouch() {
   touchStart = 0;
   if (hintShown) {
     hintShown = false;
-    drawMainScreen();
+    if (chartScreenActive) drawChartScreen();
+    else drawMainScreen();
     return;
   }
-  bool cooledDown = lastUpdateMillis == 0 || now - lastUpdateMillis >= TOUCH_REFRESH_COOLDOWN_MS;
-  if (held >= MIN_TAP_MS && held <= TOUCH_TAP_MAX_MS && cooledDown) {
+  if (held < MIN_TAP_MS || held > TOUCH_TAP_MAX_MS) return;
+
+  if (chartScreenActive) {
+    drawMainScreen();
+  } else if (lastUpdateMillis != 0 && lastTouchY < tft.height() / 2) {
+    drawChartScreen();
+  } else if (lastUpdateMillis == 0 || now - lastUpdateMillis >= TOUCH_REFRESH_COOLDOWN_MS) {
     log_i("Touch tap, refreshing the weather.");
     lastUpdateMillis = 0;
   }
@@ -311,7 +324,7 @@ void drawCurrentWeather() {
   // temperature incl. symbol, slightly shifted to the right to find better balance due to the ° symbol
   ofr.setFontSize(48);
   text = String(currentWeather.temp, 1) + "°";
-  ofr.cdrawString(text.c_str(), centerWidth + 10, 120);
+  ofr.cdrawString(text.c_str(), centerWidth + 10, 124);
 
   ofr.setFontSize(18);
   // humidity
@@ -371,7 +384,121 @@ void drawSeparator(uint16_t y) {
   tft.drawFastHLine(10, y, tft.width() - 2 * 15, 0x4228);
 }
 
+// Line chart of count values inside a frame starting at y = top. The Y axis scale is chosen automatically, the X axis
+// shows the weekday of each day covered by the forecast data (the first count entries of forecasts[]).
+void drawLineChart(int16_t top, const char *title, const float *values, uint8_t count, uint16_t color) {
+  const int16_t plotX = 50 + CHART_OFFSET_X;
+  const int16_t plotW = tft.width() - 50 - 10;
+  const int16_t plotY = top + 28;
+  const int16_t plotH = 140;
+  const uint16_t gridColor = 0x4228;
+
+  float minValue = values[0];
+  float maxValue = values[0];
+  for (uint8_t i = 1; i < count; i++) {
+    minValue = min(minValue, values[i]);
+    maxValue = max(maxValue, values[i]);
+  }
+  // smallest grid step that needs at most 5 intervals, and at least 3 intervals so that flat data doesn't look odd
+  const float steps[] = {1, 2, 5, 10, 20, 50, 100};
+  float step = steps[6];
+  for (float s : steps) {
+    if (ceilf(maxValue / s) - floorf(minValue / s) <= 5) {
+      step = s;
+      break;
+    }
+  }
+  float axisMin = floorf(minValue / step) * step;
+  float axisMax = ceilf(maxValue / step) * step;
+  while (axisMax - axisMin < 3 * step) {
+    axisMax += step;
+    if (axisMax - axisMin < 3 * step) axisMin -= step;
+  }
+  float axisRange = axisMax - axisMin;
+
+  ofr.setFontSize(16);
+  ofr.cdrawString(title, plotX + plotW / 2, top, TFT_WHITE, TFT_BLACK);
+
+  // Y axis: dotted grid lines with labels
+  ofr.setFontSize(14);
+  for (float v = axisMin; v <= axisMax + 0.001f; v += step) {
+    int16_t y = plotY + plotH - (int16_t)roundf((v - axisMin) / axisRange * plotH);
+    for (int16_t x = plotX; x < plotX + plotW; x += 4) tft.drawFastHLine(x, y, 2, gridColor);
+    ofr.rdrawString(String(v, 0).c_str(), plotX - 5, y - 8, TFT_WHITE, TFT_BLACK);
+  }
+  tft.drawFastVLine(plotX, plotY, plotH + 1, TFT_DARKGREY);
+  tft.drawFastHLine(plotX, plotY + plotH, plotW + 1, TFT_DARKGREY);
+
+  // X axis: one weekday label per local day; a dotted line marks the start of each following day
+  auto pointX = [&](uint8_t i) { return (int16_t)(plotX + (int32_t)i * plotW / (count - 1)); };
+  uint8_t dayStart[6];
+  uint8_t dayOfWeek[6];
+  uint8_t days = 0;
+  int previousYearDay = -1;
+  for (uint8_t i = 0; i < count; i++) {
+    time_t pointTime = forecasts[i].observationTime;
+    struct tm localTime;
+    localtime_r(&pointTime, &localTime);
+    if (localTime.tm_yday != previousYearDay && days < 6) {
+      dayStart[days] = i;
+      dayOfWeek[days] = localTime.tm_wday;
+      days++;
+    }
+    previousYearDay = localTime.tm_yday;
+  }
+  for (uint8_t d = 0; d < days; d++) {
+    uint8_t dayEnd = d + 1 < days ? dayStart[d + 1] : count;
+    if (d > 0) {
+      for (int16_t y = plotY; y < plotY + plotH; y += 4) tft.drawFastVLine(pointX(dayStart[d]), y, 2, gridColor);
+    }
+    // skip the label of a day covered by only a few points, it wouldn't fit
+    if (dayEnd - dayStart[d] >= 3) {
+      int16_t labelX = (pointX(dayStart[d]) + pointX(dayEnd - 1)) / 2;
+      ofr.cdrawString(WEEKDAYS_ABBR[dayOfWeek[d]].c_str(), labelX, plotY + plotH + 6, TFT_LIGHTGREY, TFT_BLACK);
+    }
+  }
+
+  // data, drawn 2 px thick
+  int16_t lastX = 0;
+  int16_t lastY = 0;
+  for (uint8_t i = 0; i < count; i++) {
+    int16_t x = pointX(i);
+    int16_t y = plotY + plotH - (int16_t)roundf((values[i] - axisMin) / axisRange * plotH);
+    if (i > 0) {
+      tft.drawLine(lastX, lastY, x, y, color);
+      tft.drawLine(lastX, lastY + 1, x, y + 1, color);
+    }
+    lastX = x;
+    lastY = y;
+  }
+}
+
+void drawChartScreen() {
+  chartScreenActive = true;
+  tft.fillScreen(TFT_BLACK);
+
+  ofr.setFontSize(24);
+  ofr.cdrawString(CHART_TITLE.c_str(), centerWidth + CHART_OFFSET_X, 8, TFT_YELLOW, TFT_BLACK);
+
+  float temperatures[CHART_FORECAST_POINTS];
+  float pressures[CHART_FORECAST_POINTS];
+  for (uint8_t i = 0; i < CHART_FORECAST_POINTS; i++) {
+    temperatures[i] = forecasts[i].temp;
+    pressures[i] = forecasts[i].pressure;
+  }
+  String temperatureTitle = CHART_TEMPERATURE + (IS_METRIC ? " (°C)" : " (°F)");
+  String pressureTitle = CHART_PRESSURE + " (hPa)";
+  drawLineChart(45, temperatureTitle.c_str(), temperatures, CHART_FORECAST_POINTS, TFT_ORANGE);
+  drawLineChart(250, pressureTitle.c_str(), pressures, CHART_FORECAST_POINTS, TFT_GREEN);
+
+  ofr.setFontSize(14);
+  ofr.cdrawString(CHART_BACK_HINT.c_str(), centerWidth + CHART_OFFSET_X, 458, TFT_DARKGREY, TFT_BLACK);
+}
+
 void drawTimeAndDate() {
+  // the clock is only part of the main screen
+  if (chartScreenActive) return;
+
   timeSprite.fillSprite(TFT_BLACK);
   ofr.setDrawer(timeSprite);
 
@@ -379,7 +506,7 @@ void drawTimeAndDate() {
   ofr.setFontSize(16);
   uint8_t weekday = getCurrentWeekday();
   uint16_t weekdayColor = TFT_GREEN;
-  if (weekday == 0) weekdayColor = TFT_RED;
+  if (weekday == 0) weekdayColor = tft.color565(248, 8, 8);
   else if (weekday == 6) weekdayColor = TFT_BLUE;
 
   String weekdayText = WEEKDAYS[weekday];
@@ -484,7 +611,7 @@ void repaint() {
   ofr.cdrawString(APP_NAME, centerWidth, tft.height() - 50);
   ofr.cdrawString(VERSION, centerWidth, tft.height() - 30);
 
-  drawProgress("Starting WiFi...", 10);
+  drawProgress("Łączenie z WiFi...", 10);
   if (WiFi.status() != WL_CONNECTED) {
     bool firstRun = lastUpdateMillis == 0;
     if (firstRun) {
@@ -517,18 +644,19 @@ void repaint() {
     ui.drawLogo();
   }
 
-  drawProgress("Synchronizing time...", 30);
+  drawProgress("Synchronizacja czasu...", 30);
   syncTime();
 
   updateData(true);
 
-  drawProgress("Ready", 100);
+  drawProgress("Gotowe", 100);
   lastUpdateMillis = millis();
 
   drawMainScreen();
 }
 
 void drawMainScreen() {
+  chartScreenActive = false;
   tft.fillScreen(TFT_BLACK);
 
   drawTimeAndDate();
@@ -544,7 +672,7 @@ void drawMainScreen() {
 }
 
 void updateData(boolean updateProgressBar) {
-  if(updateProgressBar) drawProgress("Updating weather...", 70);
+  if(updateProgressBar) drawProgress("Pobieranie pogody...", 70);
   OpenWeatherMapCurrent *currentWeatherClient = new OpenWeatherMapCurrent();
   currentWeatherClient->setMetric(IS_METRIC);
   currentWeatherClient->setLanguage(OPEN_WEATHER_MAP_LANGUAGE);
@@ -557,7 +685,7 @@ void updateData(boolean updateProgressBar) {
   currentWeatherClient = nullptr;
   log_i("Current weather in %s: %s, %.1f°", currentWeather.cityName.c_str(), currentWeather.description.c_str(), currentWeather.feelsLike);
 
-  if(updateProgressBar) drawProgress("Updating forecast...", 90);
+  if(updateProgressBar) drawProgress("Pobieranie prognozy...", 90);
   OpenWeatherMapForecast *forecastClient = new OpenWeatherMapForecast();
   forecastClient->setMetric(IS_METRIC);
   forecastClient->setLanguage(OPEN_WEATHER_MAP_LANGUAGE);
