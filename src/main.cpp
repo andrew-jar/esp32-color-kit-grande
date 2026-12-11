@@ -50,9 +50,11 @@ Scheduler scheduler;
 // Function prototypes (declarations)
 // ----------------------------------------------------------------------------
 bool confirmTouchCalibration();
-bool configInputActive();
-bool configInputHeld(uint32_t holdMs, uint32_t windowMs);
+bool configInputHeld(uint32_t bootHoldMs, uint32_t touchHoldMs, uint32_t windowMs);
 void checkConfigButton();
+void checkTouch();
+void openConfigPortal();
+void drawMainScreen();
 void drawAstro();
 void drawConfigPortalInfo(const char *apName, const char *apPassword);
 void drawCurrentWeather();
@@ -112,6 +114,7 @@ void loop(void) {
   }
 
   checkConfigButton();
+  checkTouch();
 
 #ifdef TOUCH_DEBUG
   uint16_t touchX, touchY;
@@ -130,33 +133,86 @@ void loop(void) {
 // Functions
 // ----------------------------------------------------------------------------
 
-// True while the BOOT button is pressed or (if a touch screen is configured) the display is touched.
-bool configInputActive() {
-  uint16_t x, y;
-  return digitalRead(CONFIG_BUTTON_PIN) == LOW || readTouch(&ts, &tft, &x, &y);
-}
-
-// Returns true if the BOOT button or the touch screen is held for holdMs within windowMs.
-bool configInputHeld(uint32_t holdMs, uint32_t windowMs) {
+// Returns true if the BOOT button is held for bootHoldMs or the touch screen for touchHoldMs. A hold has to start within
+// windowMs, once started it may continue beyond it.
+bool configInputHeld(uint32_t bootHoldMs, uint32_t touchHoldMs, uint32_t windowMs) {
   unsigned long start = millis();
-  unsigned long pressedSince = 0;
-  while (millis() - start < windowMs) {
-    if (configInputActive()) {
-      if (pressedSince == 0) pressedSince = millis();
-      if (millis() - pressedSince >= holdMs) return true;
+  unsigned long bootSince = 0;
+  unsigned long touchSince = 0;
+  uint16_t x, y;
+  while (true) {
+    unsigned long now = millis();
+    if (digitalRead(CONFIG_BUTTON_PIN) == LOW) {
+      if (bootSince == 0) bootSince = now;
     } else {
-      pressedSince = 0;
+      bootSince = 0;
     }
+    if (readTouch(&ts, &tft, &x, &y)) {
+      if (touchSince == 0) touchSince = now;
+    } else {
+      touchSince = 0;
+    }
+    if (bootSince != 0 && now - bootSince >= bootHoldMs) return true;
+    if (touchSince != 0 && now - touchSince >= touchHoldMs) return true;
+    if (now - start >= windowMs && bootSince == 0 && touchSince == 0) return false;
     delay(20);
   }
-  return false;
 }
 
-// Long press on the BOOT button or the touch screen opens the configuration portal at any time.
+void openConfigPortal() {
+  startWiFi(true, drawConfigPortalInfo);
+  // refresh everything, using the (possibly changed) settings
+  lastUpdateMillis = 0;
+}
+
+// Long press on the BOOT button opens the configuration portal at any time.
 void checkConfigButton() {
-  if (configInputActive() && configInputHeld(CONFIG_BUTTON_HOLD_MS, CONFIG_BUTTON_HOLD_MS + 500)) {
-    startWiFi(true, drawConfigPortalInfo);
-    // refresh everything, using the (possibly changed) settings
+  if (digitalRead(CONFIG_BUTTON_PIN) == LOW &&
+      configInputHeld(CONFIG_BUTTON_HOLD_MS, TOUCH_SETTINGS_HOLD_MS, 500)) {
+    openConfigPortal();
+  }
+}
+
+// Touch screen, evaluated without blocking: a short tap refreshes the weather, a long hold opens the configuration portal.
+void checkTouch() {
+  const unsigned long MIN_TAP_MS = 40;       // shorter touches are noise
+  const unsigned long RELEASE_DEBOUNCE_MS = 100; // the controller may drop out briefly during a press
+  static unsigned long touchStart = 0;
+  static unsigned long lastTouchSeen = 0;
+  static bool hintShown = false;
+
+  uint16_t x, y;
+  unsigned long now = millis();
+  if (readTouch(&ts, &tft, &x, &y)) {
+    lastTouchSeen = now;
+    if (touchStart == 0) touchStart = now;
+    unsigned long held = now - touchStart;
+    if (held >= TOUCH_SETTINGS_HOLD_MS) {
+      touchStart = 0;
+      hintShown = false;
+      openConfigPortal();
+    } else if (held > TOUCH_TAP_MAX_MS && !hintShown && lastUpdateMillis != 0) {
+      // too long for a tap: tell that holding opens the settings
+      hintShown = true;
+      ofr.setFontSize(16);
+      String hint = "Hold " + String(TOUCH_SETTINGS_HOLD_MS / 1000) + " s for settings";
+      ofr.cdrawString(hint.c_str(), centerWidth, tft.height() - 30, TFT_YELLOW, TFT_BLACK);
+    }
+    return;
+  }
+
+  if (touchStart == 0 || now - lastTouchSeen < RELEASE_DEBOUNCE_MS) return;
+
+  unsigned long held = lastTouchSeen - touchStart;
+  touchStart = 0;
+  if (hintShown) {
+    hintShown = false;
+    drawMainScreen();
+    return;
+  }
+  bool cooledDown = lastUpdateMillis == 0 || now - lastUpdateMillis >= TOUCH_REFRESH_COOLDOWN_MS;
+  if (held >= MIN_TAP_MS && held <= TOUCH_TAP_MAX_MS && cooledDown) {
+    log_i("Touch tap, refreshing the weather.");
     lastUpdateMillis = 0;
   }
 }
@@ -434,10 +490,15 @@ void repaint() {
     if (firstRun) {
       // short window right after startup to enter the settings
       ofr.setFontSize(16);
-      ofr.cdrawString(TOUCH_TYPE == TOUCH_NONE ? "Hold BOOT for settings" : "Hold BOOT or touch for settings",
-                      centerWidth, 300);
+      String bootHint = "Hold BOOT " + String(CONFIG_BUTTON_HOLD_MS / 1000) + " s";
+      if (TOUCH_TYPE == TOUCH_NONE) {
+        ofr.cdrawString((bootHint + " for settings").c_str(), centerWidth, 300);
+      } else {
+        ofr.cdrawString((bootHint + " or touch " + String(TOUCH_SETTINGS_HOLD_MS / 1000) + " s").c_str(), centerWidth, 300);
+        ofr.cdrawString("for settings", centerWidth, 322);
+      }
     }
-    bool wantPortal = firstRun && configInputHeld(CONFIG_BUTTON_HOLD_MS, 4000);
+    bool wantPortal = firstRun && configInputHeld(CONFIG_BUTTON_HOLD_MS, TOUCH_SETTINGS_HOLD_MS, 4000);
     if (!startWiFi(wantPortal, drawConfigPortalInfo)) {
       drawProgress("WiFi failed, retrying...", 10);
       delay(5000);
@@ -464,6 +525,10 @@ void repaint() {
   drawProgress("Ready", 100);
   lastUpdateMillis = millis();
 
+  drawMainScreen();
+}
+
+void drawMainScreen() {
   tft.fillScreen(TFT_BLACK);
 
   drawTimeAndDate();

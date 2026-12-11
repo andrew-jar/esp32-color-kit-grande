@@ -34,10 +34,15 @@
 #define CONFIG_AP_NAME "ESP-METEO-SETUP"
 #define CONFIG_AP_PASSWORD "meteo1234" // at least 8 characters, or "" for an open AP
 #define CONFIG_PORTAL_TIMEOUT_SECONDS 180
-// Hold this button to open the portal at any time. GPIO0 is the BOOT button on most ESP32 boards
+// Hold this button (CONFIG_BUTTON_HOLD_MS = 2 s) to open the portal at any time. GPIO0 is the BOOT button on most ESP32 boards
 // (it can't be held *during reset*, that enters flash mode - press it after the board started).
 #define CONFIG_BUTTON_PIN 0
 #define CONFIG_BUTTON_HOLD_MS 2000
+// Touch screen: hold it for TOUCH_SETTINGS_HOLD_MS (5 s) to open the portal. A short tap (up to TOUCH_TAP_MAX_MS = 1 s)
+// refreshes the weather instead. Taps are ignored for TOUCH_REFRESH_COOLDOWN_MS after the last refresh to save API calls.
+#define TOUCH_TAP_MAX_MS 1000
+#define TOUCH_SETTINGS_HOLD_MS 5000
+#define TOUCH_REFRESH_COOLDOWN_MS 10000
 
 // timezone Europe/Zurich as per https://github.com/nayarsystems/posix_tz_db/blob/master/zones.csv
 #define TIMEZONE "CET-1CEST,M3.5.0,M10.5.0/3"
@@ -92,7 +97,7 @@ const uint8_t NUMBER_OF_MOON_IMAGES = 32;
 #define TOUCH_NONE 0
 #define TOUCH_FT6236 1
 #define TOUCH_XPT2046 2
-#define TOUCH_TYPE TOUCH_NONE
+#define TOUCH_TYPE TOUCH_XPT2046
 
 // XPT2046 only: on the first start (or after TFT_ROTATION changes) the display asks to touch the marked corners. The
 // result is saved in flash (NVS), so this happens only once. Set to true to force a new calibration at every boot.
@@ -137,4 +142,4 @@ const uint8_t forecastHoursUtc[] = {0, 3, 6, 9, 12, 15, 18, 21};
 #define NUMBER_OF_DAY_FORECASTS 4
 
 #define APP_NAME "ESP32 Weather Station Touch"
-#define VERSION "1.0.9"
+#define VERSION "1.1.0"

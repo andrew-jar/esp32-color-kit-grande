@@ -34,7 +34,7 @@ gdy chcesz zmienić dane:
 
 ### 3) Tryb „konfiguracja z przycisku lub ekranu”
 - Dodano obsługę długiego przytrzymania (2 s) przycisku BOOT, które otwiera portal ustawień w dowolnym momencie.
-- Jeśli włączony jest dotyk, portal otwiera także przytrzymanie ekranu przez 2 s.
+- Jeśli włączony jest dotyk, portal otwiera także przytrzymanie ekranu przez 5 s (`TOUCH_SETTINGS_HOLD_MS`). Krótkie dotknięcie (do 1 s, `TOUCH_TAP_MAX_MS`) odświeża pogodę od razu, nie częściej niż co 10 s (`TOUCH_REFRESH_COOLDOWN_MS`).
 - Na ekranie wyświetlana jest instrukcja połączenia i adres konfiguracyjny (192.168.4.1).
 
 ### 4) Obsługa dotyku (FT6236 i XPT2046)
