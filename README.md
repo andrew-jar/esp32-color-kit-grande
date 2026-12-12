@@ -93,6 +93,7 @@ Piny SDA/SCL (GPIO23/22) dotyczą wyłącznie FT6236.
 - Spolszczono etykiety dni tygodnia i nazwy związane z astronomią.
 - Dodano font z obsługą polskich znaków (ą, ć, ę, ł, ń, ó, ś, ź, ż), dzięki czemu teksty mogą być wyświetlane bez transliteracji.
 - Wprowadzono drobne poprawki w UI (kolory i czytelność wybranych elementów).
+- Długie opisy pogody (np. „Intensywne, przelotne opady śniegu”) automatycznie zmniejszają czcionkę (z 24 do min. 14), aby zmieściły się na ekranie bez obcinania.
 
 ### 7) Aktualizacja ustawień projektu i zależności
 - Zmieniono część wersji bibliotek/platformy w `platformio.ini`.
