@@ -18,3 +18,7 @@ const String CHART_PRESSURE = "Luftdruck";
 const String CHART_HINT_FORECAST = "Oben: Verlauf | Unten: zurück";
 const String CHART_HINT_HISTORY = "Oben: Prognose | Unten: zurück";
 const String CHART_NO_DATA = "Noch keine Daten";
+
+const String MONTHS[] = {"Januar", "Februar", "März", "April", "Mai", "Juni",
+                         "Juli", "August", "September", "Oktober", "November", "Dezember"};
+const String CALENDAR_HINT = "Oben/Unten: Monat | Mitte: zurück";

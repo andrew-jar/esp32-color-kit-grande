@@ -17,3 +17,7 @@ const String CHART_PRESSURE = "Pressure";
 const String CHART_HINT_FORECAST = "Top: history | Bottom: back";
 const String CHART_HINT_HISTORY = "Top: forecast | Bottom: back";
 const String CHART_NO_DATA = "No data yet";
+
+const String MONTHS[] = {"January", "February", "March", "April", "May", "June",
+                         "July", "August", "September", "October", "November", "December"};
+const String CALENDAR_HINT = "Top/Bottom: month | Middle: back";

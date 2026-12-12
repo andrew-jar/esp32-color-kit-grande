@@ -17,3 +17,7 @@ const String CHART_PRESSURE = "Ciśnienie";
 const String CHART_HINT_FORECAST = "Góra: historia | Dół: powrót";
 const String CHART_HINT_HISTORY = "Góra: prognoza | Dół: powrót";
 const String CHART_NO_DATA = "Brak danych";
+
+const String MONTHS[] = {"Styczeń", "Luty", "Marzec", "Kwiecień", "Maj", "Czerwiec",
+                         "Lipiec", "Sierpień", "Wrzesień", "Październik", "Listopad", "Grudzień"};
+const String CALENDAR_HINT = "Góra/Dół: miesiąc | Środek: powrót";

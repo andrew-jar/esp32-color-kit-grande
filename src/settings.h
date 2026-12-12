@@ -39,8 +39,9 @@
 #define CONFIG_BUTTON_PIN 0
 #define CONFIG_BUTTON_HOLD_MS 2000
 // Touch screen: hold it for TOUCH_SETTINGS_HOLD_MS (5 s) to open the portal. A short tap (up to TOUCH_TAP_MAX_MS = 1 s)
-// in the upper half of the screen opens the forecast charts (a tap goes back), in the lower half it refreshes the
-// weather. Refresh taps are ignored for TOUCH_REFRESH_COOLDOWN_MS after the last refresh to save API calls.
+// on the main screen opens the calendar (clock), the forecast charts (current weather) or refreshes the weather (the
+// rest, see ZONE_*_Y in main.cpp). Refresh taps are ignored for TOUCH_REFRESH_COOLDOWN_MS after the last refresh to save
+// API calls.
 #define TOUCH_TAP_MAX_MS 1000
 #define TOUCH_SETTINGS_HOLD_MS 5000
 #define TOUCH_REFRESH_COOLDOWN_MS 10000

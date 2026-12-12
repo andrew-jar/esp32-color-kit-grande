@@ -38,8 +38,19 @@ GfxUi ui = GfxUi(&tft, &ofr);
 unsigned long lastTimeSyncMillis = 0;
 unsigned long lastUpdateMillis = 0;
 // which screen is shown
-enum Screen { SCREEN_MAIN, SCREEN_FORECAST, SCREEN_HISTORY };
+enum Screen { SCREEN_MAIN, SCREEN_FORECAST, SCREEN_HISTORY, SCREEN_CALENDAR };
 Screen currentScreen = SCREEN_MAIN;
+// shown month of the calendar screen, in months from the current one
+int calendarMonthOffset = 0;
+
+// weekday colors, also used by the date on the main screen
+const uint16_t COLOR_SATURDAY = TFT_CYAN;
+const uint16_t COLOR_SUNDAY = 0xFB6C; // rgb(255, 110, 100)
+
+// touch zones of the main screen (the separator lines are at y = 90 and 230): clock = calendar, current weather =
+// charts, the rest = refresh
+const uint16_t ZONE_CLOCK_END_Y = 90;
+const uint16_t ZONE_WEATHER_END_Y = 230;
 
 const int16_t centerWidth = tft.width() / 2;
 
@@ -61,6 +72,7 @@ void openConfigPortal();
 void drawMainScreen();
 void drawForecastScreen();
 void drawHistoryScreen();
+void drawCalendarScreen();
 void drawLineChart(int16_t top, const char *title, const uint32_t *times, const float *values, uint16_t count,
                    uint32_t xStart, uint32_t xEnd, uint32_t maxGapSeconds, uint16_t color);
 void drawAstro();
@@ -182,9 +194,10 @@ void checkConfigButton() {
   }
 }
 
-// Touch screen, evaluated without blocking. Main screen: a short tap in the upper half opens the forecast chart, in the
-// lower half it refreshes the weather. Forecast chart: upper half = history chart, lower half = main screen. History
-// chart: upper half = forecast chart, lower half = main screen. A long hold opens the configuration portal.
+// Touch screen, evaluated without blocking. Main screen: a short tap on the clock opens the calendar, on the current
+// weather the forecast chart, below it refreshes the weather. Forecast chart: upper half = history chart, lower half =
+// main screen. History chart: upper half = forecast chart, lower half = main screen. Calendar: upper third = previous
+// month, middle third = main screen, lower third = next month. A long hold opens the configuration portal.
 void checkTouch() {
   const unsigned long MIN_TAP_MS = 40;       // shorter touches are noise
   const unsigned long RELEASE_DEBOUNCE_MS = 100; // the controller may drop out briefly during a press
@@ -222,6 +235,7 @@ void checkTouch() {
     hintShown = false;
     if (currentScreen == SCREEN_FORECAST) drawForecastScreen();
     else if (currentScreen == SCREEN_HISTORY) drawHistoryScreen();
+    else if (currentScreen == SCREEN_CALENDAR) drawCalendarScreen();
     else drawMainScreen();
     return;
   }
@@ -234,7 +248,21 @@ void checkTouch() {
   } else if (currentScreen == SCREEN_HISTORY) {
     if (upperHalf) drawForecastScreen();
     else drawMainScreen();
-  } else if (lastUpdateMillis != 0 && upperHalf) {
+  } else if (currentScreen == SCREEN_CALENDAR) {
+    // upper third = previous month, middle third = back, lower third = next month
+    if (lastTouchY < tft.height() / 3) {
+      calendarMonthOffset--;
+      drawCalendarScreen();
+    } else if (lastTouchY < tft.height() * 2 / 3) {
+      drawMainScreen();
+    } else {
+      calendarMonthOffset++;
+      drawCalendarScreen();
+    }
+  } else if (lastUpdateMillis != 0 && lastTouchY < ZONE_CLOCK_END_Y) {
+    calendarMonthOffset = 0;
+    drawCalendarScreen();
+  } else if (lastUpdateMillis != 0 && lastTouchY < ZONE_WEATHER_END_Y) {
     drawForecastScreen();
   } else if (lastUpdateMillis == 0 || now - lastUpdateMillis >= TOUCH_REFRESH_COOLDOWN_MS) {
     log_i("Touch tap, refreshing the weather.");
@@ -555,6 +583,76 @@ void drawHistoryScreen() {
   drawChartScreen(CHART_HISTORY_TITLE, CHART_HINT_HISTORY, count, windowStart, now, HISTORY_MAX_GAP_SECONDS);
 }
 
+void drawCalendarScreen() {
+  currentScreen = SCREEN_CALENDAR;
+  tft.fillScreen(TFT_BLACK);
+
+  time_t now = time(nullptr);
+  if (!historyTimeIsValid(now)) {
+    ofr.setFontSize(16);
+    ofr.cdrawString(CHART_NO_DATA.c_str(), centerWidth, 220, TFT_LIGHTGREY, TFT_BLACK);
+    return;
+  }
+  struct tm today;
+  localtime_r(&now, &today);
+
+  int totalMonths = max(0, today.tm_year * 12 + today.tm_mon + calendarMonthOffset);
+  int year = 1900 + totalMonths / 12;
+  int month = totalMonths % 12;
+  struct tm firstDay = {};
+  firstDay.tm_year = year - 1900;
+  firstDay.tm_mon = month;
+  firstDay.tm_mday = 1;
+  firstDay.tm_hour = 12;
+  firstDay.tm_isdst = -1;
+  mktime(&firstDay);
+  const uint8_t monthLengths[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  bool leapYear = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+  int daysInMonth = monthLengths[month] + (month == 1 && leapYear ? 1 : 0);
+  // the week starts on Monday
+  int firstColumn = (firstDay.tm_wday + 6) % 7;
+
+  ofr.setFontSize(24);
+  String title = MONTHS[month] + " " + String(year);
+  ofr.cdrawString(title.c_str(), centerWidth, 15, TFT_YELLOW, TFT_BLACK);
+
+  const int16_t cellWidth = tft.width() / 7;
+  const int16_t gridX = (tft.width() - 7 * cellWidth) / 2;
+  const int16_t headerY = 70;
+  const int16_t firstRowY = 105;
+  const int16_t rowHeight = 50;
+  auto columnColor = [](int column, uint16_t weekdayColor) {
+    return column == 5 ? COLOR_SATURDAY : column == 6 ? COLOR_SUNDAY : weekdayColor;
+  };
+
+  ofr.setFontSize(16);
+  for (int column = 0; column < 7; column++) {
+    int16_t centerX = gridX + column * cellWidth + cellWidth / 2;
+    ofr.cdrawString(WEEKDAYS_ABBR[(column + 1) % 7].c_str(), centerX, headerY, columnColor(column, TFT_LIGHTGREY),
+                    TFT_BLACK);
+  }
+
+  ofr.setFontSize(20);
+  for (int day = 1; day <= daysInMonth; day++) {
+    int cell = firstColumn + day - 1;
+    int column = cell % 7;
+    int16_t centerX = gridX + column * cellWidth + cellWidth / 2;
+    int16_t rowY = firstRowY + (cell / 7) * rowHeight;
+    bool isToday = calendarMonthOffset == 0 && day == today.tm_mday;
+    uint16_t background = TFT_BLACK;
+    uint16_t color = columnColor(column, TFT_WHITE);
+    if (isToday) {
+      background = TFT_GREEN;
+      color = TFT_BLACK;
+      tft.fillRoundRect(centerX - 19, rowY, 38, 38, 6, background);
+    }
+    ofr.cdrawString(String(day).c_str(), centerX, rowY + 8, color, background);
+  }
+
+  ofr.setFontSize(14);
+  ofr.cdrawString(CALENDAR_HINT.c_str(), centerWidth, 458, TFT_DARKGREY, TFT_BLACK);
+}
+
 void drawTimeAndDate() {
   // the clock is only part of the main screen
   if (currentScreen != SCREEN_MAIN) return;
@@ -566,8 +664,8 @@ void drawTimeAndDate() {
   ofr.setFontSize(16);
   uint8_t weekday = getCurrentWeekday();
   uint16_t weekdayColor = TFT_GREEN;
-  if (weekday == 0) weekdayColor = tft.color565(255, 110, 100);
-  else if (weekday == 6) weekdayColor = TFT_CYAN;
+  if (weekday == 0) weekdayColor = COLOR_SUNDAY;
+  else if (weekday == 6) weekdayColor = COLOR_SATURDAY;
 
   String weekdayText = WEEKDAYS[weekday];
   String dateText = ", " + getCurrentTimestamp(UI_DATE_FORMAT);
