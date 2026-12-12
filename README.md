@@ -105,6 +105,8 @@ Piny SDA/SCL (GPIO23/22) dotyczą wyłącznie FT6236.
 - Zmieniono część wersji bibliotek/platformy w `platformio.ini`.
 - Naprawiono GitHub Actions (CI): runner `ubuntu-24.04`, Python 3.11, nowsze wersje akcji oraz biblioteka `ESP8266 Weather Station` w wersji `~2.3.0`.
 - Dodano rekomendacje rozszerzeń VS Code oraz opcjonalne pliki pomocnicze (`.optional`).
+- Naprawiono restartowanie urządzenia przy słabym sygnale Wi‑Fi: biblioteka pogodowa restartowała ESP, gdy odpowiedź serwera trwała dłużej niż 10 s. Skrypt `patch_libs.py` (uruchamiany automatycznie przy kompilacji) zamienia restart na porzucenie odpowiedzi i wydłuża limit do 30 s.
+- Naprawiono awarię zegara, gdy czas z NTP nie jest jeszcze dostępny (np. brak odpowiedzi serwera przy starcie).
 - Uporządkowano część plików tłumaczeń (usunięto nieużywane warianty).
 
 ## Efekt końcowy

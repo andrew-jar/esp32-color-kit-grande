@@ -44,6 +44,8 @@ DayForecast* calculateDayForecasts(OpenWeatherMapForecastData *forecasts) {
     if (forecastLocalTime->tm_wday != currentForecastDay) {
       currentForecastDay = forecastLocalTime->tm_wday;
       k++;
+      // 40 forecasts can reach into a 5th day after today is skipped, there is no room for it
+      if (k >= NUMBER_OF_DAY_FORECASTS) break;
       dayForecasts[k].day = currentForecastDay;
     }
     log_d("Current forecast day: %d, array index: %d, hour: %d, temp: %.1f", currentForecastDay, k, forecastLocalTime->tm_hour, forecast.temp);
@@ -97,14 +99,18 @@ boolean initTime() {
   struct tm timeinfo;
 
   log_i("Synchronizing time.");
-  // Connect to NTP server with 0 TZ offset, call setTimezone() later
-  configTime(0, 0, "pool.ntp.org");
-  if (!getLocalTime(&timeinfo)) {
-    log_e("Failed to obtain time.");
-    return false;
+  // Connect to NTP servers with 0 TZ offset, call setTimezone() later. A request or DNS answer is sometimes lost and
+  // the network stack retries only after ~15 s, so every attempt starts SNTP again (which sends a new request at once).
+  for (uint8_t attempt = 1; attempt <= 3; attempt++) {
+    configTime(0, 0, "pool.ntp.org", "time.google.com", "time.cloudflare.com");
+    if (getLocalTime(&timeinfo, 4000)) {
+      log_i("UTC time: %s", getCurrentTimestamp(SYSTEM_TIMESTAMP_FORMAT).c_str());
+      return true;
+    }
+    log_w("No NTP answer, attempt %d of 3.", attempt);
   }
-  log_i("UTC time: %s", getCurrentTimestamp(SYSTEM_TIMESTAMP_FORMAT).c_str());
-  return true;
+  log_e("Failed to obtain time.");
+  return false;
 }
 
 void logBanner() {

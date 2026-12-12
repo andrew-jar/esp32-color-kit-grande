@@ -714,8 +714,8 @@ void drawAboutScreen() {
 }
 
 void drawTimeAndDate() {
-  // the clock is only part of the main screen
-  if (currentScreen != SCREEN_MAIN) return;
+  // the clock is only part of the main screen, not of the start screen shown while the data is being loaded
+  if (currentScreen != SCREEN_MAIN || lastUpdateMillis == 0) return;
   // no clock before the time is synchronized (the weekday would be invalid)
   if (!historyTimeIsValid(time(nullptr))) return;
   uint8_t weekday = getCurrentWeekday();
