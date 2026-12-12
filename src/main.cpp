@@ -325,12 +325,17 @@ void drawCurrentWeather() {
   ui.drawBmp("/weather/" + weatherIcon + ".bmp", 5, 125);
   // tft.drawRect(5, 125, 100, 100, 0x4228);
 
-  // condition string
-  ofr.setFontSize(24);
+  // shrink the font until the description fits the screen width
   const char *weatherDescriptionText = currentWeather.description.c_str();
 #ifdef WEATHER_DESCRIPTION_TEST_TEXT
   weatherDescriptionText = WEATHER_DESCRIPTION_TEST_TEXT;
 #endif
+  uint8_t descriptionFontSize = 24;
+  ofr.setFontSize(descriptionFontSize);
+  while (descriptionFontSize > 14 && ofr.getTextWidth("%s", weatherDescriptionText) > tft.width() - 10) {
+    descriptionFontSize -= 2;
+    ofr.setFontSize(descriptionFontSize);
+  }
   ofr.cdrawString(weatherDescriptionText, centerWidth, 95, TFT_YELLOW, TFT_BLACK);
 
   // temperature incl. symbol, slightly shifted to the right to find better balance due to the ° symbol
