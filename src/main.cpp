@@ -506,8 +506,8 @@ void drawTimeAndDate() {
   ofr.setFontSize(16);
   uint8_t weekday = getCurrentWeekday();
   uint16_t weekdayColor = TFT_GREEN;
-  if (weekday == 0) weekdayColor = tft.color565(248, 8, 8);
-  else if (weekday == 6) weekdayColor = TFT_BLUE;
+  if (weekday == 0) weekdayColor = tft.color565(255, 110, 100);
+  else if (weekday == 6) weekdayColor = TFT_CYAN;
 
   String weekdayText = WEEKDAYS[weekday];
   String dateText = ", " + getCurrentTimestamp(UI_DATE_FORMAT);
