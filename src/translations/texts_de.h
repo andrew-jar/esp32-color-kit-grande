@@ -12,6 +12,9 @@ const String MOON_PHASES[] = {"Neumond", "zunehmender Sichelmond", "zunehmendes 
                               "Vollmond", "abnehmender Mond", "abnehmendes Viertel", "abnehmender Sichelmond"};
 
 const String CHART_TITLE = "3-Tage-Prognose";
+const String CHART_HISTORY_TITLE = "Letzte 3 Tage";
 const String CHART_TEMPERATURE = "Temperatur";
 const String CHART_PRESSURE = "Luftdruck";
-const String CHART_BACK_HINT = "Tippen zum Zurückkehren";
+const String CHART_HINT_FORECAST = "Oben: Verlauf | Unten: zurück";
+const String CHART_HINT_HISTORY = "Oben: Prognose | Unten: zurück";
+const String CHART_NO_DATA = "Noch keine Daten";

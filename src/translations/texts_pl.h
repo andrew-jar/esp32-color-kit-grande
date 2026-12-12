@@ -11,6 +11,9 @@ const String MOON_PHASES[] = {"Nów", "Sierp przybywający", "Pierwsza kwadra", 
                               "Pełnia", "Garb ubywający", "Ostatnia kwadra", "Sierp ubywający"};
 
 const String CHART_TITLE = "Prognoza 3-dniowa";
+const String CHART_HISTORY_TITLE = "Ostatnie 3 dni";
 const String CHART_TEMPERATURE = "Temperatura";
 const String CHART_PRESSURE = "Ciśnienie";
-const String CHART_BACK_HINT = "Dotknij, aby wrócić";
+const String CHART_HINT_FORECAST = "Góra: historia | Dół: powrót";
+const String CHART_HINT_HISTORY = "Góra: prognoza | Dół: powrót";
+const String CHART_NO_DATA = "Brak danych";

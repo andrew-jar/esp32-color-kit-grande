@@ -20,6 +20,7 @@
 #include "display.h"
 #include "persistence.h"
 #include "settings.h"
+#include "history.h"
 #include "util.h"
 
 
@@ -36,8 +37,9 @@ GfxUi ui = GfxUi(&tft, &ofr);
 // time management variables
 unsigned long lastTimeSyncMillis = 0;
 unsigned long lastUpdateMillis = 0;
-// true while the chart screen is shown instead of the main screen
-bool chartScreenActive = false;
+// which screen is shown
+enum Screen { SCREEN_MAIN, SCREEN_FORECAST, SCREEN_HISTORY };
+Screen currentScreen = SCREEN_MAIN;
 
 const int16_t centerWidth = tft.width() / 2;
 
@@ -57,8 +59,10 @@ void checkConfigButton();
 void checkTouch();
 void openConfigPortal();
 void drawMainScreen();
-void drawChartScreen();
-void drawLineChart(int16_t top, const char *title, const float *values, uint8_t count, uint16_t color);
+void drawForecastScreen();
+void drawHistoryScreen();
+void drawLineChart(int16_t top, const char *title, const uint32_t *times, const float *values, uint16_t count,
+                   uint32_t xStart, uint32_t xEnd, uint32_t maxGapSeconds, uint16_t color);
 void drawAstro();
 void drawConfigPortalInfo(const char *apName, const char *apPassword);
 void drawCurrentWeather();
@@ -96,6 +100,7 @@ void setup(void) {
   timeSprite.createSprite(timeSpritePos.width, timeSpritePos.height);
 
   initFileSystem();
+  loadHistory();
   initOpenFontRender();
   // after the fonts: the XPT2046 calibration prompt is drawn with them
   initTouchScreen(&ts, &tft, confirmTouchCalibration);
@@ -177,8 +182,9 @@ void checkConfigButton() {
   }
 }
 
-// Touch screen, evaluated without blocking. Main screen: a short tap in the upper half opens the chart screen, in the
-// lower half it refreshes the weather. Chart screen: a short tap goes back. A long hold opens the configuration portal.
+// Touch screen, evaluated without blocking. Main screen: a short tap in the upper half opens the forecast chart, in the
+// lower half it refreshes the weather. Forecast chart: upper half = history chart, lower half = main screen. History
+// chart: upper half = forecast chart, lower half = main screen. A long hold opens the configuration portal.
 void checkTouch() {
   const unsigned long MIN_TAP_MS = 40;       // shorter touches are noise
   const unsigned long RELEASE_DEBOUNCE_MS = 100; // the controller may drop out briefly during a press
@@ -214,16 +220,22 @@ void checkTouch() {
   touchStart = 0;
   if (hintShown) {
     hintShown = false;
-    if (chartScreenActive) drawChartScreen();
+    if (currentScreen == SCREEN_FORECAST) drawForecastScreen();
+    else if (currentScreen == SCREEN_HISTORY) drawHistoryScreen();
     else drawMainScreen();
     return;
   }
   if (held < MIN_TAP_MS || held > TOUCH_TAP_MAX_MS) return;
 
-  if (chartScreenActive) {
-    drawMainScreen();
-  } else if (lastUpdateMillis != 0 && lastTouchY < tft.height() / 2) {
-    drawChartScreen();
+  bool upperHalf = lastTouchY < tft.height() / 2;
+  if (currentScreen == SCREEN_FORECAST) {
+    if (upperHalf) drawHistoryScreen();
+    else drawMainScreen();
+  } else if (currentScreen == SCREEN_HISTORY) {
+    if (upperHalf) drawForecastScreen();
+    else drawMainScreen();
+  } else if (lastUpdateMillis != 0 && upperHalf) {
+    drawForecastScreen();
   } else if (lastUpdateMillis == 0 || now - lastUpdateMillis >= TOUCH_REFRESH_COOLDOWN_MS) {
     log_i("Touch tap, refreshing the weather.");
     lastUpdateMillis = 0;
@@ -384,18 +396,30 @@ void drawSeparator(uint16_t y) {
   tft.drawFastHLine(10, y, tft.width() - 2 * 15, 0x4228);
 }
 
-// Line chart of count values inside a frame starting at y = top. The Y axis scale is chosen automatically, the X axis
-// shows the weekday of each day covered by the forecast data (the first count entries of forecasts[]).
-void drawLineChart(int16_t top, const char *title, const float *values, uint8_t count, uint16_t color) {
+// Line chart inside a frame starting at y = top. The values are placed on the X axis by their time (UTC seconds) between
+// xStart and xEnd; the Y axis scale is chosen automatically. Samples further apart than maxGapSeconds (0 = never)
+// are not connected. The X axis shows the weekday of each local day.
+void drawLineChart(int16_t top, const char *title, const uint32_t *times, const float *values, uint16_t count,
+                   uint32_t xStart, uint32_t xEnd, uint32_t maxGapSeconds, uint16_t color) {
   const int16_t plotX = 50 + CHART_OFFSET_X;
   const int16_t plotW = tft.width() - 50 - 10;
   const int16_t plotY = top + 28;
   const int16_t plotH = 140;
   const uint16_t gridColor = 0x4228;
 
+  ofr.setFontSize(16);
+  ofr.cdrawString(title, plotX + plotW / 2, top, TFT_WHITE, TFT_BLACK);
+
+  if (count == 0) {
+    tft.drawRect(plotX, plotY, plotW + 1, plotH + 1, TFT_DARKGREY);
+    ofr.setFontSize(16);
+    ofr.cdrawString(CHART_NO_DATA.c_str(), plotX + plotW / 2, plotY + plotH / 2 - 10, TFT_LIGHTGREY, TFT_BLACK);
+    return;
+  }
+
   float minValue = values[0];
   float maxValue = values[0];
-  for (uint8_t i = 1; i < count; i++) {
+  for (uint16_t i = 1; i < count; i++) {
     minValue = min(minValue, values[i]);
     maxValue = max(maxValue, values[i]);
   }
@@ -416,9 +440,6 @@ void drawLineChart(int16_t top, const char *title, const float *values, uint8_t 
   }
   float axisRange = axisMax - axisMin;
 
-  ofr.setFontSize(16);
-  ofr.cdrawString(title, plotX + plotW / 2, top, TFT_WHITE, TFT_BLACK);
-
   // Y axis: dotted grid lines with labels
   ofr.setFontSize(14);
   for (float v = axisMin; v <= axisMax + 0.001f; v += step) {
@@ -430,74 +451,108 @@ void drawLineChart(int16_t top, const char *title, const float *values, uint8_t 
   tft.drawFastHLine(plotX, plotY + plotH, plotW + 1, TFT_DARKGREY);
 
   // X axis: one weekday label per local day; a dotted line marks the start of each following day
-  auto pointX = [&](uint8_t i) { return (int16_t)(plotX + (int32_t)i * plotW / (count - 1)); };
-  uint8_t dayStart[6];
-  uint8_t dayOfWeek[6];
-  uint8_t days = 0;
-  int previousYearDay = -1;
-  for (uint8_t i = 0; i < count; i++) {
-    time_t pointTime = forecasts[i].observationTime;
-    struct tm localTime;
-    localtime_r(&pointTime, &localTime);
-    if (localTime.tm_yday != previousYearDay && days < 6) {
-      dayStart[days] = i;
-      dayOfWeek[days] = localTime.tm_wday;
-      days++;
+  auto timeX = [&](uint32_t t) {
+    return (int16_t)(plotX + (int64_t)((int32_t)(t - xStart)) * plotW / (int32_t)(xEnd - xStart));
+  };
+  time_t windowStart = xStart;
+  struct tm day;
+  localtime_r(&windowStart, &day);
+  day.tm_hour = 0;
+  day.tm_min = 0;
+  day.tm_sec = 0;
+  day.tm_isdst = -1;
+  time_t dayStart = mktime(&day);
+  while (dayStart < (time_t)xEnd) {
+    struct tm nextDay = day;
+    nextDay.tm_mday++;
+    nextDay.tm_isdst = -1;
+    time_t dayEnd = mktime(&nextDay);
+
+    int16_t fromX = timeX(max((uint32_t)dayStart, xStart));
+    int16_t toX = timeX(min((uint32_t)dayEnd, xEnd));
+    if ((uint32_t)dayStart > xStart) {
+      for (int16_t y = plotY; y < plotY + plotH; y += 4) tft.drawFastVLine(fromX, y, 2, gridColor);
     }
-    previousYearDay = localTime.tm_yday;
-  }
-  for (uint8_t d = 0; d < days; d++) {
-    uint8_t dayEnd = d + 1 < days ? dayStart[d + 1] : count;
-    if (d > 0) {
-      for (int16_t y = plotY; y < plotY + plotH; y += 4) tft.drawFastVLine(pointX(dayStart[d]), y, 2, gridColor);
+    // skip the label of a day shown only partly, it wouldn't fit
+    if (toX - fromX >= 36) {
+      ofr.cdrawString(WEEKDAYS_ABBR[day.tm_wday].c_str(), (fromX + toX) / 2, plotY + plotH + 6, TFT_LIGHTGREY, TFT_BLACK);
     }
-    // skip the label of a day covered by only a few points, it wouldn't fit
-    if (dayEnd - dayStart[d] >= 3) {
-      int16_t labelX = (pointX(dayStart[d]) + pointX(dayEnd - 1)) / 2;
-      ofr.cdrawString(WEEKDAYS_ABBR[dayOfWeek[d]].c_str(), labelX, plotY + plotH + 6, TFT_LIGHTGREY, TFT_BLACK);
-    }
+    day = nextDay;
+    dayStart = dayEnd;
   }
 
-  // data, drawn 2 px thick
+  // data, drawn 2 px thick; a sample without a neighbour to connect to is drawn as a dot
+  auto connected = [&](uint16_t a, uint16_t b) { return maxGapSeconds == 0 || times[b] - times[a] <= maxGapSeconds; };
   int16_t lastX = 0;
   int16_t lastY = 0;
-  for (uint8_t i = 0; i < count; i++) {
-    int16_t x = pointX(i);
+  for (uint16_t i = 0; i < count; i++) {
+    int16_t x = timeX(times[i]);
     int16_t y = plotY + plotH - (int16_t)roundf((values[i] - axisMin) / axisRange * plotH);
-    if (i > 0) {
+    bool linkPrev = i > 0 && connected(i - 1, i);
+    bool linkNext = i + 1 < count && connected(i, i + 1);
+    if (linkPrev) {
       tft.drawLine(lastX, lastY, x, y, color);
       tft.drawLine(lastX, lastY + 1, x, y + 1, color);
+    } else if (!linkNext) {
+      tft.fillCircle(x, y, 1, color);
     }
     lastX = x;
     lastY = y;
   }
 }
 
-void drawChartScreen() {
-  chartScreenActive = true;
+// Samples shared by both chart screens; static so that they don't use the stack
+static uint32_t chartTimes[HISTORY_MAX_SAMPLES];
+static float chartTemperatures[HISTORY_MAX_SAMPLES];
+static float chartPressures[HISTORY_MAX_SAMPLES];
+
+void drawChartScreen(const String &title, const String &hint, uint16_t count, uint32_t xStart, uint32_t xEnd,
+                     uint32_t maxGapSeconds) {
   tft.fillScreen(TFT_BLACK);
 
   ofr.setFontSize(24);
-  ofr.cdrawString(CHART_TITLE.c_str(), centerWidth + CHART_OFFSET_X, 8, TFT_YELLOW, TFT_BLACK);
+  ofr.cdrawString(title.c_str(), centerWidth + CHART_OFFSET_X, 8, TFT_YELLOW, TFT_BLACK);
 
-  float temperatures[CHART_FORECAST_POINTS];
-  float pressures[CHART_FORECAST_POINTS];
-  for (uint8_t i = 0; i < CHART_FORECAST_POINTS; i++) {
-    temperatures[i] = forecasts[i].temp;
-    pressures[i] = forecasts[i].pressure;
-  }
   String temperatureTitle = CHART_TEMPERATURE + (IS_METRIC ? " (°C)" : " (°F)");
   String pressureTitle = CHART_PRESSURE + " (hPa)";
-  drawLineChart(45, temperatureTitle.c_str(), temperatures, CHART_FORECAST_POINTS, TFT_ORANGE);
-  drawLineChart(250, pressureTitle.c_str(), pressures, CHART_FORECAST_POINTS, TFT_GREEN);
+  drawLineChart(45, temperatureTitle.c_str(), chartTimes, chartTemperatures, count, xStart, xEnd, maxGapSeconds,
+                TFT_ORANGE);
+  drawLineChart(250, pressureTitle.c_str(), chartTimes, chartPressures, count, xStart, xEnd, maxGapSeconds,
+                TFT_GREEN);
 
   ofr.setFontSize(14);
-  ofr.cdrawString(CHART_BACK_HINT.c_str(), centerWidth + CHART_OFFSET_X, 458, TFT_DARKGREY, TFT_BLACK);
+  ofr.cdrawString(hint.c_str(), centerWidth + CHART_OFFSET_X, 458, TFT_DARKGREY, TFT_BLACK);
+}
+
+void drawForecastScreen() {
+  currentScreen = SCREEN_FORECAST;
+  for (uint16_t i = 0; i < CHART_FORECAST_POINTS; i++) {
+    chartTimes[i] = forecasts[i].observationTime;
+    chartTemperatures[i] = forecasts[i].temp;
+    chartPressures[i] = forecasts[i].pressure;
+  }
+  drawChartScreen(CHART_TITLE, CHART_HINT_FORECAST, CHART_FORECAST_POINTS, chartTimes[0],
+                  chartTimes[CHART_FORECAST_POINTS - 1], 0);
+}
+
+void drawHistoryScreen() {
+  currentScreen = SCREEN_HISTORY;
+  uint32_t now = time(nullptr);
+  uint32_t windowStart = now - HISTORY_DAYS * 86400UL;
+  uint16_t count = 0;
+  for (uint16_t i = 0; i < historyCount; i++) {
+    if (history[i].time < windowStart || history[i].time > now) continue;
+    chartTimes[count] = history[i].time;
+    chartTemperatures[count] = history[i].temperature / 10.0f;
+    chartPressures[count] = history[i].pressure;
+    count++;
+  }
+  drawChartScreen(CHART_HISTORY_TITLE, CHART_HINT_HISTORY, count, windowStart, now, HISTORY_MAX_GAP_SECONDS);
 }
 
 void drawTimeAndDate() {
   // the clock is only part of the main screen
-  if (chartScreenActive) return;
+  if (currentScreen != SCREEN_MAIN) return;
 
   timeSprite.fillSprite(TFT_BLACK);
   ofr.setDrawer(timeSprite);
@@ -648,6 +703,7 @@ void repaint() {
   syncTime();
 
   updateData(true);
+  recordHistory(currentWeather.temp, currentWeather.pressure);
 
   drawProgress("Gotowe", 100);
   lastUpdateMillis = millis();
@@ -656,7 +712,7 @@ void repaint() {
 }
 
 void drawMainScreen() {
-  chartScreenActive = false;
+  currentScreen = SCREEN_MAIN;
   tft.fillScreen(TFT_BLACK);
 
   drawTimeAndDate();

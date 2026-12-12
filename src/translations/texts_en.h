@@ -11,6 +11,9 @@ const String MOON_PHASES[] = {"New Moon", "Waxing Crescent", "First Quarter", "W
                               "Full Moon", "Waning Gibbous", "Third quarter", "Waning Crescent"};
 
 const String CHART_TITLE = "3-day forecast";
+const String CHART_HISTORY_TITLE = "Last 3 days";
 const String CHART_TEMPERATURE = "Temperature";
 const String CHART_PRESSURE = "Pressure";
-const String CHART_BACK_HINT = "Touch to go back";
+const String CHART_HINT_FORECAST = "Top: history | Bottom: back";
+const String CHART_HINT_HISTORY = "Top: forecast | Bottom: back";
+const String CHART_NO_DATA = "No data yet";

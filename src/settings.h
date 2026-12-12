@@ -143,8 +143,15 @@ const uint8_t forecastHoursUtc[] = {0, 3, 6, 9, 12, 15, 18, 21};
 #define NUMBER_OF_DAY_FORECASTS 4
 // 3 days of 3-hourly forecasts shown on the chart screen (must not exceed NUMBER_OF_FORECASTS)
 #define CHART_FORECAST_POINTS 24
+// History of the current weather shown on the second chart screen: it covers HISTORY_DAYS days, a sample is stored at
+// most every HISTORY_MIN_INTERVAL_SECONDS (the weather is refreshed every UPDATE_INTERVAL_MINUTES)
+#define HISTORY_DAYS 3
+#define HISTORY_MIN_INTERVAL_SECONDS 600
+#define HISTORY_MAX_SAMPLES (HISTORY_DAYS * 24 * 3600 / HISTORY_MIN_INTERVAL_SECONDS)
+// a gap between two samples longer than this (e.g. the device was off) is not connected by a line
+#define HISTORY_MAX_GAP_SECONDS 7200
 // horizontal shift of the whole chart screen in pixels (negative = left); the display has ~6.5 px/mm
 #define CHART_OFFSET_X -6
 
 #define APP_NAME "ESP32 Weather Station Touch"
-#define VERSION "1.1.0"
+#define VERSION "1.1.1"
