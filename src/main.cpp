@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include <LittleFS.h>
+#include <qrcode.h>
 
 #include <OpenFontRender.h>
 #include <TJpg_Decoder.h>
@@ -38,7 +39,7 @@ GfxUi ui = GfxUi(&tft, &ofr);
 unsigned long lastTimeSyncMillis = 0;
 unsigned long lastUpdateMillis = 0;
 // which screen is shown
-enum Screen { SCREEN_MAIN, SCREEN_FORECAST, SCREEN_HISTORY, SCREEN_CALENDAR };
+enum Screen { SCREEN_MAIN, SCREEN_FORECAST, SCREEN_HISTORY, SCREEN_CALENDAR, SCREEN_ABOUT };
 Screen currentScreen = SCREEN_MAIN;
 // shown month of the calendar screen, in months from the current one
 int calendarMonthOffset = 0;
@@ -47,10 +48,11 @@ int calendarMonthOffset = 0;
 const uint16_t COLOR_SATURDAY = TFT_CYAN;
 const uint16_t COLOR_SUNDAY = 0xFB6C; // rgb(255, 110, 100)
 
-// touch zones of the main screen (the separator lines are at y = 90 and 230): clock = calendar, current weather =
-// charts, the rest = refresh
+// touch zones of the main screen (the separator lines are at y = 90, 230 and 355): clock = calendar, current weather =
+// charts, 4 day forecast = refresh, sun and moon = about screen
 const uint16_t ZONE_CLOCK_END_Y = 90;
 const uint16_t ZONE_WEATHER_END_Y = 230;
+const uint16_t ZONE_FORECAST_END_Y = 355;
 
 const int16_t centerWidth = tft.width() / 2;
 
@@ -73,6 +75,7 @@ void drawMainScreen();
 void drawForecastScreen();
 void drawHistoryScreen();
 void drawCalendarScreen();
+void drawAboutScreen();
 void drawLineChart(int16_t top, const char *title, const uint32_t *times, const float *values, uint16_t count,
                    uint32_t xStart, uint32_t xEnd, uint32_t maxGapSeconds, uint16_t color);
 void drawAstro();
@@ -195,9 +198,10 @@ void checkConfigButton() {
 }
 
 // Touch screen, evaluated without blocking. Main screen: a short tap on the clock opens the calendar, on the current
-// weather the forecast chart, below it refreshes the weather. Forecast chart: upper half = history chart, lower half =
-// main screen. History chart: upper half = forecast chart, lower half = main screen. Calendar: upper third = previous
-// month, middle third = main screen, lower third = next month. A long hold opens the configuration portal.
+// weather the forecast chart, on the 4 day forecast it refreshes the weather, on sun and moon it opens the about screen.
+// Forecast chart: upper half = history chart, lower half = main screen. History chart: upper half = forecast chart,
+// lower half = main screen. Calendar: upper third = previous month, middle third = main screen, lower third = next
+// month. About screen: back to the main screen. A long hold opens the configuration portal.
 void checkTouch() {
   const unsigned long MIN_TAP_MS = 40;       // shorter touches are noise
   const unsigned long RELEASE_DEBOUNCE_MS = 100; // the controller may drop out briefly during a press
@@ -236,6 +240,7 @@ void checkTouch() {
     if (currentScreen == SCREEN_FORECAST) drawForecastScreen();
     else if (currentScreen == SCREEN_HISTORY) drawHistoryScreen();
     else if (currentScreen == SCREEN_CALENDAR) drawCalendarScreen();
+    else if (currentScreen == SCREEN_ABOUT) drawAboutScreen();
     else drawMainScreen();
     return;
   }
@@ -248,6 +253,8 @@ void checkTouch() {
   } else if (currentScreen == SCREEN_HISTORY) {
     if (upperHalf) drawForecastScreen();
     else drawMainScreen();
+  } else if (currentScreen == SCREEN_ABOUT) {
+    drawMainScreen();
   } else if (currentScreen == SCREEN_CALENDAR) {
     // upper third = previous month, middle third = back, lower third = next month
     if (lastTouchY < tft.height() / 3) {
@@ -264,6 +271,8 @@ void checkTouch() {
     drawCalendarScreen();
   } else if (lastUpdateMillis != 0 && lastTouchY < ZONE_WEATHER_END_Y) {
     drawForecastScreen();
+  } else if (lastUpdateMillis != 0 && lastTouchY >= ZONE_FORECAST_END_Y) {
+    drawAboutScreen();
   } else if (lastUpdateMillis == 0 || now - lastUpdateMillis >= TOUCH_REFRESH_COOLDOWN_MS) {
     log_i("Touch tap, refreshing the weather.");
     lastUpdateMillis = 0;
@@ -653,16 +662,70 @@ void drawCalendarScreen() {
   ofr.cdrawString(CALENDAR_HINT.c_str(), centerWidth, 458, TFT_DARKGREY, TFT_BLACK);
 }
 
+void drawAboutScreen() {
+  currentScreen = SCREEN_ABOUT;
+  tft.fillScreen(TFT_BLACK);
+
+  ofr.setFontSize(24);
+  ofr.cdrawString(ABOUT_TITLE.c_str(), centerWidth, 8, TFT_YELLOW, TFT_BLACK);
+  ofr.setFontSize(16);
+  String name = String(APP_NAME) + " v" + VERSION;
+  ofr.cdrawString(name.c_str(), centerWidth, 42, TFT_WHITE, TFT_BLACK);
+  String author = ABOUT_AUTHOR + ": " + AUTHOR_NAME;
+  ofr.cdrawString(author.c_str(), centerWidth, 64, TFT_WHITE, TFT_BLACK);
+  ofr.setFontSize(14);
+  ofr.cdrawString(ABOUT_BASED_ON.c_str(), centerWidth, 86, TFT_LIGHTGREY, TFT_BLACK);
+
+  // QR code of the project URL: black modules on a white square including the quiet zone
+  const uint8_t qrVersion = 4;
+  const int16_t moduleSize = 6;
+  const int16_t quietZone = 4;
+  QRCode qrcode;
+  uint8_t qrData[qrcode_getBufferSize(qrVersion)];
+  qrcode_initText(&qrcode, qrData, qrVersion, ECC_MEDIUM, PROJECT_URL);
+  int16_t qrSize = (qrcode.size + 2 * quietZone) * moduleSize;
+  int16_t qrX = (tft.width() - qrSize) / 2;
+  int16_t qrY = 112;
+  tft.fillRect(qrX, qrY, qrSize, qrSize, TFT_WHITE);
+  for (uint8_t y = 0; y < qrcode.size; y++) {
+    for (uint8_t x = 0; x < qrcode.size; x++) {
+      if (qrcode_getModule(&qrcode, x, y)) {
+        tft.fillRect(qrX + (x + quietZone) * moduleSize, qrY + (y + quietZone) * moduleSize, moduleSize, moduleSize,
+                     TFT_BLACK);
+      }
+    }
+  }
+
+  // device info
+  String line = "IP " + WiFi.localIP().toString() + "   WiFi " + String(WiFi.RSSI()) + " dBm";
+  ofr.cdrawString(line.c_str(), centerWidth, 372, TFT_WHITE, TFT_BLACK);
+  time_t updated = time(nullptr) - (millis() - lastUpdateMillis) / 1000;
+  strftime(timestampBuffer, sizeof(timestampBuffer), UI_TIME_FORMAT_NO_SECONDS, localtime(&updated));
+  line = ABOUT_LAST_UPDATE + ": " + timestampBuffer;
+  ofr.cdrawString(line.c_str(), centerWidth, 392, TFT_WHITE, TFT_BLACK);
+  uint32_t uptime = millis() / 1000;
+  char uptimeText[24];
+  snprintf(uptimeText, sizeof(uptimeText), "%ud %02u:%02u", (unsigned)(uptime / 86400),
+           (unsigned)(uptime % 86400 / 3600), (unsigned)(uptime % 3600 / 60));
+  line = ABOUT_UPTIME + ": " + uptimeText;
+  ofr.cdrawString(line.c_str(), centerWidth, 412, TFT_WHITE, TFT_BLACK);
+
+  ofr.cdrawString(ABOUT_HINT.c_str(), centerWidth, 458, TFT_DARKGREY, TFT_BLACK);
+}
+
 void drawTimeAndDate() {
   // the clock is only part of the main screen
   if (currentScreen != SCREEN_MAIN) return;
+  // no clock before the time is synchronized (the weekday would be invalid)
+  if (!historyTimeIsValid(time(nullptr))) return;
+  uint8_t weekday = getCurrentWeekday();
+  if (weekday > 6) return;
 
   timeSprite.fillSprite(TFT_BLACK);
   ofr.setDrawer(timeSprite);
 
   // Date: weekday colored (Mon-Fri green, Sat blue, Sun red), rest white; centered as a whole
   ofr.setFontSize(16);
-  uint8_t weekday = getCurrentWeekday();
   uint16_t weekdayColor = TFT_GREEN;
   if (weekday == 0) weekdayColor = COLOR_SUNDAY;
   else if (weekday == 6) weekdayColor = COLOR_SATURDAY;
@@ -804,6 +867,12 @@ void repaint() {
 
   drawProgress("Synchronizacja czasu...", 30);
   syncTime();
+  if (lastTimeSyncMillis == 0) {
+    // no clock yet, the screen needs the date: try again instead of continuing without time
+    drawProgress("Brak czasu, ponawiam...", 30);
+    delay(5000);
+    return;
+  }
 
   updateData(true);
   recordHistory(currentWeather.temp, currentWeather.pressure);

@@ -21,3 +21,10 @@ const String CHART_NO_DATA = "Brak danych";
 const String MONTHS[] = {"Styczeń", "Luty", "Marzec", "Kwiecień", "Maj", "Czerwiec",
                          "Lipiec", "Sierpień", "Wrzesień", "Październik", "Listopad", "Grudzień"};
 const String CALENDAR_HINT = "Góra/Dół: miesiąc | Środek: powrót";
+
+const String ABOUT_TITLE = "O programie";
+const String ABOUT_AUTHOR = "Autor";
+const String ABOUT_BASED_ON = "Na bazie ThingPulse (MIT)";
+const String ABOUT_LAST_UPDATE = "Aktualizacja";
+const String ABOUT_UPTIME = "Czas pracy";
+const String ABOUT_HINT = "Dotknij, aby wrócić";

@@ -39,9 +39,9 @@
 #define CONFIG_BUTTON_PIN 0
 #define CONFIG_BUTTON_HOLD_MS 2000
 // Touch screen: hold it for TOUCH_SETTINGS_HOLD_MS (5 s) to open the portal. A short tap (up to TOUCH_TAP_MAX_MS = 1 s)
-// on the main screen opens the calendar (clock), the forecast charts (current weather) or refreshes the weather (the
-// rest, see ZONE_*_Y in main.cpp). Refresh taps are ignored for TOUCH_REFRESH_COOLDOWN_MS after the last refresh to save
-// API calls.
+// on the main screen opens the calendar (clock), the forecast charts (current weather), refreshes the weather (4 day
+// forecast) or opens the about screen (sun and moon), see ZONE_*_Y in main.cpp. Refresh taps are ignored for
+// TOUCH_REFRESH_COOLDOWN_MS after the last refresh to save API calls.
 #define TOUCH_TAP_MAX_MS 1000
 #define TOUCH_SETTINGS_HOLD_MS 5000
 #define TOUCH_REFRESH_COOLDOWN_MS 10000
@@ -155,4 +155,7 @@ const uint8_t forecastHoursUtc[] = {0, 3, 6, 9, 12, 15, 18, 21};
 #define CHART_OFFSET_X -6
 
 #define APP_NAME "ESP32 Weather Station Touch"
-#define VERSION "1.1.1"
+#define VERSION "1.1.2"
+// shown on the "about" screen, the URL also as a QR code
+#define AUTHOR_NAME "Andrzej Jaroszuk"
+#define PROJECT_URL "https://github.com/andrew-jar/esp32-color-kit-grande"

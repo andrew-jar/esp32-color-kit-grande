@@ -22,3 +22,10 @@ const String CHART_NO_DATA = "Noch keine Daten";
 const String MONTHS[] = {"Januar", "Februar", "März", "April", "Mai", "Juni",
                          "Juli", "August", "September", "Oktober", "November", "Dezember"};
 const String CALENDAR_HINT = "Oben/Unten: Monat | Mitte: zurück";
+
+const String ABOUT_TITLE = "Über";
+const String ABOUT_AUTHOR = "Autor";
+const String ABOUT_BASED_ON = "Basiert auf ThingPulse (MIT)";
+const String ABOUT_LAST_UPDATE = "Aktualisiert";
+const String ABOUT_UPTIME = "Laufzeit";
+const String ABOUT_HINT = "Tippen zum Zurückkehren";
