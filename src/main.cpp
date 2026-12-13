@@ -39,10 +39,20 @@ GfxUi ui = GfxUi(&tft, &ofr);
 unsigned long lastTimeSyncMillis = 0;
 unsigned long lastUpdateMillis = 0;
 // which screen is shown
-enum Screen { SCREEN_MAIN, SCREEN_FORECAST, SCREEN_HISTORY, SCREEN_CALENDAR, SCREEN_ABOUT };
+enum Screen { SCREEN_MAIN, SCREEN_FORECAST, SCREEN_HISTORY, SCREEN_CALENDAR, SCREEN_ABOUT, SCREEN_ANALOG };
 Screen currentScreen = SCREEN_MAIN;
 // shown month of the calendar screen, in months from the current one
 int calendarMonthOffset = 0;
+
+// analog clock screen: what is drawn at the moment, so that the hands can be erased before they are drawn again
+const int16_t ANALOG_CENTER_Y = 185;
+const int16_t ANALOG_RADIUS = 148;
+int analogLastSecond = -1;
+int analogLastMinute = -1;
+float analogHourDegrees = 0;
+float analogMinuteDegrees = 0;
+float analogSecondDegrees = 0;
+bool analogHandsDrawn = false;
 
 // weekday colors, also used by the date on the main screen
 const uint16_t COLOR_SATURDAY = TFT_CYAN;
@@ -76,6 +86,8 @@ void drawForecastScreen();
 void drawHistoryScreen();
 void drawCalendarScreen();
 void drawAboutScreen();
+void drawAnalogClockScreen();
+void updateAnalogClock();
 void drawLineChart(int16_t top, const char *title, const uint32_t *times, const float *values, uint16_t count,
                    uint32_t xStart, uint32_t xEnd, uint32_t maxGapSeconds, uint16_t color);
 void drawAstro();
@@ -134,11 +146,16 @@ void loop(void) {
   if (lastTimeSyncMillis == 0 ||
       lastUpdateMillis == 0 ||
       (millis() - lastUpdateMillis) > UPDATE_INTERVAL_MINUTES * 60UL * 1000UL) {
+    // the analog clock stays on the screen after the update
+    bool wasAnalogClock = currentScreen == SCREEN_ANALOG;
+    unsigned long previousUpdateMillis = lastUpdateMillis;
     repaint();
+    if (wasAnalogClock && lastUpdateMillis != previousUpdateMillis) drawAnalogClockScreen();
   }
 
   checkConfigButton();
   checkTouch();
+  if (currentScreen == SCREEN_ANALOG) updateAnalogClock();
 
 #ifdef TOUCH_DEBUG
   uint16_t touchX, touchY;
@@ -197,31 +214,45 @@ void checkConfigButton() {
   }
 }
 
-// Touch screen, evaluated without blocking. Main screen: a short tap on the clock opens the calendar, on the current
-// weather the forecast chart, on the 4 day forecast it refreshes the weather, on sun and moon it opens the about screen.
-// Forecast chart: upper half = history chart, lower half = main screen. History chart: upper half = forecast chart,
-// lower half = main screen. Calendar: upper third = previous month, middle third = main screen, lower third = next
-// month. About screen: back to the main screen. A long hold opens the configuration portal.
+// Touch screen, evaluated without blocking. Main screen: a short tap on the clock opens the calendar, holding it for
+// TOUCH_CLOCK_HOLD_MS the analog clock; a tap on the current weather opens the forecast chart, on the 4 day forecast
+// it refreshes the weather, on sun and moon it opens the about screen. Forecast chart: upper half = history chart,
+// lower half = main screen. History chart: upper half = forecast chart, lower half = main screen. Calendar: upper
+// third = previous month, middle third = main screen, lower third = next month. About screen and analog clock: back to
+// the main screen. A long hold (TOUCH_SETTINGS_HOLD_MS) opens the configuration portal.
 void checkTouch() {
   const unsigned long MIN_TAP_MS = 40;       // shorter touches are noise
   const unsigned long RELEASE_DEBOUNCE_MS = 100; // the controller may drop out briefly during a press
   static unsigned long touchStart = 0;
   static unsigned long lastTouchSeen = 0;
+  static uint16_t touchStartY = 0;
   static uint16_t lastTouchY = 0;
   static bool hintShown = false;
+  // set when a hold already did its action, the rest of that touch is ignored
+  static bool ignoreUntilRelease = false;
 
   uint16_t x, y;
   unsigned long now = millis();
   if (readTouch(&ts, &tft, &x, &y)) {
     lastTouchSeen = now;
     lastTouchY = y;
-    if (touchStart == 0) touchStart = now;
+    if (ignoreUntilRelease) return;
+    if (touchStart == 0) {
+      touchStart = now;
+      touchStartY = y;
+    }
     unsigned long held = now - touchStart;
-    if (held >= TOUCH_SETTINGS_HOLD_MS) {
+    bool clockZone = currentScreen == SCREEN_MAIN && lastUpdateMillis != 0 && touchStartY < ZONE_CLOCK_END_Y;
+    if (clockZone && held >= TOUCH_CLOCK_HOLD_MS) {
+      ignoreUntilRelease = true;
+      touchStart = 0;
+      hintShown = false;
+      drawAnalogClockScreen();
+    } else if (held >= TOUCH_SETTINGS_HOLD_MS) {
       touchStart = 0;
       hintShown = false;
       openConfigPortal();
-    } else if (held > TOUCH_TAP_MAX_MS && !hintShown && lastUpdateMillis != 0) {
+    } else if (held > TOUCH_TAP_MAX_MS && !hintShown && lastUpdateMillis != 0 && !clockZone) {
       // too long for a tap: tell that holding opens the settings
       hintShown = true;
       ofr.setFontSize(16);
@@ -231,6 +262,10 @@ void checkTouch() {
     return;
   }
 
+  if (ignoreUntilRelease) {
+    if (now - lastTouchSeen >= RELEASE_DEBOUNCE_MS) ignoreUntilRelease = false;
+    return;
+  }
   if (touchStart == 0 || now - lastTouchSeen < RELEASE_DEBOUNCE_MS) return;
 
   unsigned long held = lastTouchSeen - touchStart;
@@ -241,6 +276,7 @@ void checkTouch() {
     else if (currentScreen == SCREEN_HISTORY) drawHistoryScreen();
     else if (currentScreen == SCREEN_CALENDAR) drawCalendarScreen();
     else if (currentScreen == SCREEN_ABOUT) drawAboutScreen();
+    else if (currentScreen == SCREEN_ANALOG) drawAnalogClockScreen();
     else drawMainScreen();
     return;
   }
@@ -253,7 +289,7 @@ void checkTouch() {
   } else if (currentScreen == SCREEN_HISTORY) {
     if (upperHalf) drawForecastScreen();
     else drawMainScreen();
-  } else if (currentScreen == SCREEN_ABOUT) {
+  } else if (currentScreen == SCREEN_ABOUT || currentScreen == SCREEN_ANALOG) {
     drawMainScreen();
   } else if (currentScreen == SCREEN_CALENDAR) {
     // upper third = previous month, middle third = back, lower third = next month
@@ -713,6 +749,119 @@ void drawAboutScreen() {
   ofr.cdrawString(ABOUT_HINT.c_str(), centerWidth, 458, TFT_DARKGREY, TFT_BLACK);
 }
 
+// Kite shaped hand pointing at the given angle (degrees, clockwise from 12 o'clock); the second colour fills one half for
+// a simple 3D look. Drawing it in black erases it.
+void drawHand(float degrees, int length, int width, int tail, uint16_t color1, uint16_t color2) {
+  struct HandPoint {
+    int16_t x;
+    int16_t y;
+  };
+  float radians = degrees * DEG_TO_RAD;
+  float s = sinf(radians);
+  float c = cosf(radians);
+  auto at = [&](float side, float forward) {
+    return HandPoint{(int16_t)lroundf(centerWidth + side * c + forward * s),
+                     (int16_t)lroundf(ANALOG_CENTER_Y + side * s - forward * c)};
+  };
+  HandPoint tip = at(0, length);
+  HandPoint left = at(-width, 0);
+  HandPoint right = at(width, 0);
+  HandPoint back = at(0, -tail);
+  tft.fillTriangle(tip.x, tip.y, left.x, left.y, back.x, back.y, color2);
+  tft.fillTriangle(tip.x, tip.y, right.x, right.y, back.x, back.y, color1);
+}
+
+// weekday (colored like on the main screen) and date below the dial
+void drawAnalogDate(const struct tm &date) {
+  const int16_t y = 352;
+  tft.fillRect(0, y - 2, tft.width(), 36, TFT_BLACK);
+  ofr.setFontSize(24);
+  uint16_t weekdayColor = TFT_GREEN;
+  if (date.tm_wday == 0) weekdayColor = COLOR_SUNDAY;
+  else if (date.tm_wday == 6) weekdayColor = COLOR_SATURDAY;
+  String weekdayText = WEEKDAYS[date.tm_wday];
+  strftime(timestampBuffer, sizeof(timestampBuffer), UI_DATE_FORMAT, &date);
+  String dateText = String(", ") + timestampBuffer;
+  int32_t weekdayWidth = ofr.getTextWidth("%s", weekdayText.c_str());
+  int32_t totalWidth = weekdayWidth + ofr.getTextWidth("%s", dateText.c_str());
+  int32_t dateX = centerWidth - totalWidth / 2;
+  ofr.drawString(weekdayText.c_str(), dateX, y, weekdayColor, TFT_BLACK);
+  ofr.drawString(dateText.c_str(), dateX + weekdayWidth, y, TFT_WHITE, TFT_BLACK);
+}
+
+void drawAnalogDial() {
+  tft.drawSmoothCircle(centerWidth, ANALOG_CENTER_Y, ANALOG_RADIUS, TFT_DARKGREY, TFT_BLACK);
+  tft.drawSmoothCircle(centerWidth, ANALOG_CENTER_Y, ANALOG_RADIUS - 1, TFT_DARKGREY, TFT_BLACK);
+  for (int i = 0; i < 60; i++) {
+    float radians = i * 6 * DEG_TO_RAD;
+    float s = sinf(radians);
+    float c = cosf(radians);
+    bool hourMark = i % 5 == 0;
+    float inner = ANALOG_RADIUS - (hourMark ? 20 : 10);
+    float outer = ANALOG_RADIUS - 5;
+    if (hourMark) {
+      tft.drawWideLine(centerWidth + inner * s, ANALOG_CENTER_Y - inner * c, centerWidth + outer * s,
+                       ANALOG_CENTER_Y - outer * c, 4, TFT_WHITE, TFT_BLACK);
+    } else {
+      tft.drawLine(lroundf(centerWidth + inner * s), lroundf(ANALOG_CENTER_Y - inner * c),
+                   lroundf(centerWidth + outer * s), lroundf(ANALOG_CENTER_Y - outer * c), TFT_LIGHTGREY);
+    }
+  }
+}
+
+void drawAnalogClockScreen() {
+  currentScreen = SCREEN_ANALOG;
+  tft.fillScreen(TFT_BLACK);
+  drawAnalogDial();
+  ofr.setFontSize(14);
+  ofr.cdrawString(CLOCK_HINT.c_str(), centerWidth, 458, TFT_DARKGREY, TFT_BLACK);
+  analogLastSecond = -1;
+  analogLastMinute = -1;
+  analogHandsDrawn = false;
+  updateAnalogClock();
+}
+
+// Called as often as possible while the analog clock is shown, redraws only when the second changes. The area covered
+// by the hands has nothing else in it, so erasing a hand is drawing it in black.
+void updateAnalogClock() {
+  const int hourLength = 70, minuteLength = 105, secondLength = 122;
+  time_t now = time(nullptr);
+  if (!historyTimeIsValid(now)) return;
+  struct tm local;
+  localtime_r(&now, &local);
+  if (local.tm_sec == analogLastSecond) return;
+  analogLastSecond = local.tm_sec;
+
+  const uint16_t light = tft.color565(220, 220, 220);
+  const uint16_t dark = tft.color565(150, 150, 150);
+  const uint16_t red = tft.color565(250, 80, 80);
+  const uint16_t darkRed = tft.color565(200, 0, 0);
+
+  bool minuteChanged = local.tm_min != analogLastMinute;
+  if (analogHandsDrawn) {
+    drawHand(analogSecondDegrees, secondLength, 2, 30, TFT_BLACK, TFT_BLACK);
+    if (minuteChanged) {
+      drawHand(analogHourDegrees, hourLength, 7, 15, TFT_BLACK, TFT_BLACK);
+      drawHand(analogMinuteDegrees, minuteLength, 6, 15, TFT_BLACK, TFT_BLACK);
+    }
+  }
+  if (minuteChanged) {
+    analogLastMinute = local.tm_min;
+    analogMinuteDegrees = local.tm_min * 6.0f;
+    analogHourDegrees = (local.tm_hour % 12) * 30.0f + local.tm_min * 0.5f;
+    drawAnalogDate(local);
+  }
+  analogSecondDegrees = local.tm_sec * 6.0f;
+
+  // the hour and minute hands are redrawn every time because erasing the second hand can cut a piece out of them
+  drawHand(analogHourDegrees, hourLength, 7, 15, light, dark);
+  drawHand(analogMinuteDegrees, minuteLength, 6, 15, light, dark);
+  drawHand(analogSecondDegrees, secondLength, 2, 30, red, darkRed);
+  tft.fillCircle(centerWidth, ANALOG_CENTER_Y, 6, light);
+  tft.fillCircle(centerWidth, ANALOG_CENTER_Y, 3, red);
+  analogHandsDrawn = true;
+}
+
 void drawTimeAndDate() {
   // the clock is only part of the main screen, not of the start screen shown while the data is being loaded
   if (currentScreen != SCREEN_MAIN || lastUpdateMillis == 0) return;
@@ -825,6 +974,8 @@ void syncTime() {
 }
 
 void repaint() {
+  // the start screen replaces whatever was shown (the analog clock is restored by loop() after a successful update)
+  currentScreen = SCREEN_MAIN;
   tft.fillScreen(TFT_BLACK);
   ui.drawLogo();
 

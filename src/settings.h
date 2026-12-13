@@ -45,6 +45,8 @@
 #define TOUCH_TAP_MAX_MS 1000
 #define TOUCH_SETTINGS_HOLD_MS 5000
 #define TOUCH_REFRESH_COOLDOWN_MS 10000
+// holding the clock area of the main screen for this long opens the analog clock (it replaces the settings hold there)
+#define TOUCH_CLOCK_HOLD_MS 2000
 
 // timezone Europe/Zurich as per https://github.com/nayarsystems/posix_tz_db/blob/master/zones.csv
 #define TIMEZONE "CET-1CEST,M3.5.0,M10.5.0/3"

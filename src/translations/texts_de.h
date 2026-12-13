@@ -29,3 +29,4 @@ const String ABOUT_BASED_ON = "Basiert auf ThingPulse (MIT)";
 const String ABOUT_LAST_UPDATE = "Aktualisiert";
 const String ABOUT_UPTIME = "Laufzeit";
 const String ABOUT_HINT = "Tippen zum Zurückkehren";
+const String CLOCK_HINT = "Tippen zum Zurückkehren";
