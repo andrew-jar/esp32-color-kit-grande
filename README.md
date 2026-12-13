@@ -35,10 +35,10 @@ gdy chcesz zmienić dane:
 
 ### 3) Tryb „konfiguracja z przycisku lub ekranu”
 - Dodano obsługę długiego przytrzymania (2 s) przycisku BOOT, które otwiera portal ustawień w dowolnym momencie.
-- Jeśli włączony jest dotyk, portal otwiera także przytrzymanie ekranu przez 5 s (`TOUCH_SETTINGS_HOLD_MS`). Krótkie dotknięcie (do 1 s, `TOUCH_TAP_MAX_MS`) na ekranie głównym działa zależnie od miejsca: **zegar i data** otwierają kalendarz, **pogoda bieżąca (temperatura)** otwiera wykresy, a **prognoza 4 dni** odświeża pogodę od razu, nie częściej niż co 10 s (`TOUCH_REFRESH_COOLDOWN_MS`), a **słońce i księżyc** otwierają okno „O programie”.
+- Jeśli włączony jest dotyk, portal otwiera także przytrzymanie ekranu przez 5 s (`TOUCH_SETTINGS_HOLD_MS`). Krótkie dotknięcie (do 1 s, `TOUCH_TAP_MAX_MS`) na ekranie głównym działa zależnie od miejsca: **lewa połowa zegara i daty** otwiera kalendarz, **prawa połowa** zegar analogowy, **pogoda bieżąca (temperatura)** otwiera wykresy, a **prognoza 4 dni** odświeża pogodę od razu, nie częściej niż co 10 s (`TOUCH_REFRESH_COOLDOWN_MS`), a **słońce i księżyc** otwierają okno „O programie”.
 - Okno „O programie” pokazuje nazwę i wersję, autora (`AUTHOR_NAME`), informację o oryginale ThingPulse, **kod QR z linkiem do repozytorium** (`PROJECT_URL`) oraz dane urządzenia: adres IP, siłę sygnału Wi‑Fi, czas ostatniej aktualizacji i czas pracy. Dotknięcie w dowolnym miejscu wraca na ekran główny.
 - Kalendarz pokazuje bieżący miesiąc z podświetlonym dzisiejszym dniem (poniedziałek jako pierwszy dzień tygodnia, sobota i niedziela w tych samych kolorach co data). Dotknięcie górnej części ekranu przechodzi do poprzedniego miesiąca, dolnej do następnego, a środkowej wraca na ekran główny.
-- **Zegar analogowy:** przytrzymanie pola z zegarem i datą (górna część ekranu głównego) przez 2 s (`TOUCH_CLOCK_HOLD_MS`) otwiera pełnoekranową tarczę ze wskazówkami godzin, minut i sekund oraz datą. Czas pochodzi z NTP, a dotknięcie w dowolnym miejscu wraca na ekran główny. W tym polu przytrzymanie otwiera zegar, więc ustawienia otwiera przytrzymanie innej części ekranu (albo przycisk BOOT).
+- **Zegar analogowy:** krótkie dotknięcie prawej połowy pola z zegarem i datą (górna część ekranu głównego) otwiera pełnoekranową tarczę ze wskazówkami godzin, minut i sekund oraz datą. Czas pochodzi z NTP, a dotknięcie w dowolnym miejscu wraca na ekran główny.
 - Ekran „Prognoza 3-dniowa” z wykresami temperatury i ciśnienia (24 punkty co 3 h, `CHART_FORECAST_POINTS`) ma automatyczną skalę osi Y i nazwy dni na osi X. Na nim dotknięcie górnej połowy otwiera ekran „Ostatnie 3 dni”, a dolnej wraca na ekran główny.
 - Ekran „Ostatnie 3 dni” pokazuje zapisaną historię temperatury i ciśnienia z bieżącej pogody (próbka co aktualizację, nie częściej niż co 10 min). Historia jest zapisywana w pamięci flash (LittleFS, plik `/history.bin`), więc przetrwa zanik zasilania. Zwykłe wgranie programu jej nie kasuje, ale „Upload Filesystem Image” tak. Przerwy w danych dłuższe niż 2 h (np. wyłączone urządzenie) nie są łączone linią. Na tym ekranie dotknięcie górnej połowy wraca do prognozy, a dolnej na ekran główny.
 - Na ekranie wyświetlana jest instrukcja połączenia i adres konfiguracyjny (192.168.4.1).
@@ -49,7 +49,7 @@ Ekran kalendarza:
 
 <img width="338" height="600" alt="kalendarz" src="docs/kalendarz.jpg" />
 
-Zegar analogowy (przytrzymanie pola z zegarem i datą):
+Zegar analogowy (krótkie dotknięcie prawej połowy pola z zegarem i datą):
 
 <img width="338" height="600" alt="zegar analogowy" src="docs/zegar_analog.jpg" />
 

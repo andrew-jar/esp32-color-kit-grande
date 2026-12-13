@@ -214,45 +214,37 @@ void checkConfigButton() {
   }
 }
 
-// Touch screen, evaluated without blocking. Main screen: a short tap on the clock opens the calendar, holding it for
-// TOUCH_CLOCK_HOLD_MS the analog clock; a tap on the current weather opens the forecast chart, on the 4 day forecast
-// it refreshes the weather, on sun and moon it opens the about screen. Forecast chart: upper half = history chart,
-// lower half = main screen. History chart: upper half = forecast chart, lower half = main screen. Calendar: upper
-// third = previous month, middle third = main screen, lower third = next month. About screen and analog clock: back to
-// the main screen. A long hold (TOUCH_SETTINGS_HOLD_MS) opens the configuration portal.
+// Touch screen, evaluated without blocking. Main screen: a short tap on the left half of the clock opens the calendar,
+// on the right half the analog clock; a tap on the current weather opens the forecast chart, on the 4 day forecast it
+// refreshes the weather, on sun and moon it opens the about screen. Forecast chart: upper half = history chart, lower
+// half = main screen. History chart: upper half = forecast chart, lower half = main screen. Calendar: upper third =
+// previous month, middle third = main screen, lower third = next month. About screen and analog clock: back to the
+// main screen. A long hold (TOUCH_SETTINGS_HOLD_MS) opens the configuration portal.
 void checkTouch() {
   const unsigned long MIN_TAP_MS = 40;       // shorter touches are noise
   const unsigned long RELEASE_DEBOUNCE_MS = 100; // the controller may drop out briefly during a press
+  // a resistive screen often loses a held finger for a moment: during a hold such gaps don't count as a release
+  const unsigned long HOLD_RELEASE_DEBOUNCE_MS = 400;
+  const unsigned long HOLD_MIN_MS = 500;
   static unsigned long touchStart = 0;
   static unsigned long lastTouchSeen = 0;
-  static uint16_t touchStartY = 0;
+  static uint16_t lastTouchX = 0;
   static uint16_t lastTouchY = 0;
   static bool hintShown = false;
-  // set when a hold already did its action, the rest of that touch is ignored
-  static bool ignoreUntilRelease = false;
 
   uint16_t x, y;
   unsigned long now = millis();
   if (readTouch(&ts, &tft, &x, &y)) {
     lastTouchSeen = now;
+    lastTouchX = x;
     lastTouchY = y;
-    if (ignoreUntilRelease) return;
-    if (touchStart == 0) {
-      touchStart = now;
-      touchStartY = y;
-    }
+    if (touchStart == 0) touchStart = now;
     unsigned long held = now - touchStart;
-    bool clockZone = currentScreen == SCREEN_MAIN && lastUpdateMillis != 0 && touchStartY < ZONE_CLOCK_END_Y;
-    if (clockZone && held >= TOUCH_CLOCK_HOLD_MS) {
-      ignoreUntilRelease = true;
-      touchStart = 0;
-      hintShown = false;
-      drawAnalogClockScreen();
-    } else if (held >= TOUCH_SETTINGS_HOLD_MS) {
+    if (held >= TOUCH_SETTINGS_HOLD_MS) {
       touchStart = 0;
       hintShown = false;
       openConfigPortal();
-    } else if (held > TOUCH_TAP_MAX_MS && !hintShown && lastUpdateMillis != 0 && !clockZone) {
+    } else if (held > TOUCH_TAP_MAX_MS && !hintShown && lastUpdateMillis != 0) {
       // too long for a tap: tell that holding opens the settings
       hintShown = true;
       ofr.setFontSize(16);
@@ -262,11 +254,9 @@ void checkTouch() {
     return;
   }
 
-  if (ignoreUntilRelease) {
-    if (now - lastTouchSeen >= RELEASE_DEBOUNCE_MS) ignoreUntilRelease = false;
-    return;
-  }
-  if (touchStart == 0 || now - lastTouchSeen < RELEASE_DEBOUNCE_MS) return;
+  if (touchStart == 0) return;
+  bool holding = lastTouchSeen - touchStart > HOLD_MIN_MS;
+  if (now - lastTouchSeen < (holding ? HOLD_RELEASE_DEBOUNCE_MS : RELEASE_DEBOUNCE_MS)) return;
 
   unsigned long held = lastTouchSeen - touchStart;
   touchStart = 0;
@@ -303,8 +293,13 @@ void checkTouch() {
       drawCalendarScreen();
     }
   } else if (lastUpdateMillis != 0 && lastTouchY < ZONE_CLOCK_END_Y) {
-    calendarMonthOffset = 0;
-    drawCalendarScreen();
+    // left half of the clock = calendar, right half = analog clock
+    if (lastTouchX < centerWidth) {
+      calendarMonthOffset = 0;
+      drawCalendarScreen();
+    } else {
+      drawAnalogClockScreen();
+    }
   } else if (lastUpdateMillis != 0 && lastTouchY < ZONE_WEATHER_END_Y) {
     drawForecastScreen();
   } else if (lastUpdateMillis != 0 && lastTouchY >= ZONE_FORECAST_END_Y) {
