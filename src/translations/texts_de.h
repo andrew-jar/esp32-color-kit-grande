@@ -31,7 +31,6 @@ const String ABOUT_UPTIME = "Laufzeit";
 const String ABOUT_HINT = "Tippen zum Zurückkehren";
 const String CLOCK_HINT = "Tippen zum Zurückkehren";
 
-const String ABOUT_SETTINGS_BUTTON = "Einstellungen";
 const String SETTINGS_TITLE = "Einstellungen";
 const String SETTINGS_BRIGHTNESS = "Helligkeit";
 const String SETTINGS_NIGHT_MODE = "Nachtmodus";

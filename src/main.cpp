@@ -23,6 +23,9 @@
 #include "settings.h"
 #include "app_settings.h"
 #include "history.h"
+#ifdef LANGUAGE_PL
+#include "polish_calendar.h"
+#endif
 #include "util.h"
 
 
@@ -65,12 +68,10 @@ const uint16_t COLOR_SATURDAY = TFT_CYAN;
 const uint16_t COLOR_SUNDAY = 0xFB6C; // rgb(255, 110, 100)
 
 // touch zones of the main screen (the separator lines are at y = 90, 230 and 355): clock = calendar, current weather =
-// charts, 4 day forecast = refresh, sun and moon = about screen
+// charts, 4 day forecast = refresh, sun and moon = settings screen (which opens the about screen)
 const uint16_t ZONE_CLOCK_END_Y = 90;
 const uint16_t ZONE_WEATHER_END_Y = 230;
 const uint16_t ZONE_FORECAST_END_Y = 355;
-// the "Settings" button at the bottom of the about screen
-const uint16_t ABOUT_BUTTON_ZONE_Y = 425;
 
 const int16_t centerWidth = tft.width() / 2;
 
@@ -295,10 +296,11 @@ void applyBacklight() {
 
 // Touch screen, evaluated without blocking. Main screen: a short tap on the left half of the clock opens the calendar,
 // on the right half the analog clock; a tap on the current weather opens the forecast chart, on the 4 day forecast it
-// refreshes the weather, on sun and moon it opens the about screen. Forecast chart: upper half = history chart, lower
+// refreshes the weather, on sun and moon it opens the settings screen. Forecast chart: upper half = history chart, lower
 // half = main screen. History chart: upper half = forecast chart, lower half = main screen. Calendar: upper third =
-// previous month, middle third = main screen, lower third = next month. About screen and analog clock: back to the
-// main screen. A long hold (TOUCH_SETTINGS_HOLD_MS) opens the configuration portal.
+// previous month, middle third = main screen, lower third = next month. Analog clock: back to the main screen. Settings:
+// the left button at the bottom goes back to the main screen, the right one opens the about screen, which goes back to
+// the settings. A long hold (TOUCH_SETTINGS_HOLD_MS) opens the configuration portal.
 void checkTouch() {
   const unsigned long MIN_TAP_MS = 40;       // shorter touches are noise
   const unsigned long RELEASE_DEBOUNCE_MS = 100; // the controller may drop out briefly during a press
@@ -367,9 +369,8 @@ void checkTouch() {
     if (upperHalf) drawForecastScreen();
     else drawMainScreen();
   } else if (currentScreen == SCREEN_ABOUT) {
-    // the button at the bottom opens the settings, a tap anywhere else goes back
-    if (lastTouchY >= ABOUT_BUTTON_ZONE_Y) drawSettingsScreen();
-    else drawMainScreen();
+    // back to the settings, the screen it is opened from
+    drawSettingsScreen();
   } else if (currentScreen == SCREEN_SETTINGS) {
     handleSettingsTap(lastTouchX, lastTouchY);
   } else if (currentScreen == SCREEN_CONFIRM_CALIBRATION) {
@@ -398,7 +399,7 @@ void checkTouch() {
   } else if (lastUpdateMillis != 0 && lastTouchY < ZONE_WEATHER_END_Y) {
     drawForecastScreen();
   } else if (lastUpdateMillis != 0 && lastTouchY >= ZONE_FORECAST_END_Y) {
-    drawAboutScreen();
+    drawSettingsScreen();
   } else if (lastUpdateMillis == 0 || now - lastUpdateMillis >= TOUCH_REFRESH_COOLDOWN_MS) {
     log_i("Touch tap, refreshing the weather.");
     lastUpdateMillis = 0;
@@ -755,8 +756,8 @@ void drawCalendarScreen() {
   const int16_t cellWidth = tft.width() / 7;
   const int16_t gridX = (tft.width() - 7 * cellWidth) / 2;
   const int16_t headerY = 70;
-  const int16_t firstRowY = 105;
-  const int16_t rowHeight = 50;
+  const int16_t firstRowY = 103;
+  const int16_t rowHeight = 46;
   auto columnColor = [](int column, uint16_t weekdayColor) {
     return column == 5 ? COLOR_SATURDAY : column == 6 ? COLOR_SUNDAY : weekdayColor;
   };
@@ -777,6 +778,10 @@ void drawCalendarScreen() {
     bool isToday = calendarMonthOffset == 0 && day == today.tm_mday;
     uint16_t background = TFT_BLACK;
     uint16_t color = columnColor(column, TFT_WHITE);
+#ifdef LANGUAGE_PL
+    // public holidays are red like Sundays
+    if (polishHolidayName(year, month + 1, day) != nullptr) color = COLOR_SUNDAY;
+#endif
     if (isToday) {
       background = TFT_GREEN;
       color = TFT_BLACK;
@@ -784,6 +789,34 @@ void drawCalendarScreen() {
     }
     ofr.cdrawString(String(day).c_str(), centerX, rowY + 8, color, background);
   }
+
+#ifdef LANGUAGE_PL
+  // name days of today and the holiday, below the grid (only for the current month)
+  if (calendarMonthOffset == 0) {
+    // "Imieniny:" in cyan, the names in white, the rest of them on a second line; the font shrinks until the lines fit
+    String label = String(nameday_label);
+    String firstNames, secondNames;
+    namedayLines(today.tm_mon + 1, today.tm_mday, firstNames, secondNames);
+    const int32_t gap = 6;
+    uint8_t nameFontSize = 20;
+    ofr.setFontSize(nameFontSize);
+    while (nameFontSize > 14 &&
+           (ofr.getTextWidth("%s", label.c_str()) + gap + ofr.getTextWidth("%s", firstNames.c_str()) >
+                tft.width() - 10 ||
+            ofr.getTextWidth("%s", secondNames.c_str()) > tft.width() - 10)) {
+      nameFontSize -= 2;
+      ofr.setFontSize(nameFontSize);
+    }
+    int32_t labelWidth = ofr.getTextWidth("%s", label.c_str());
+    int32_t nameX = centerWidth - (labelWidth + gap + ofr.getTextWidth("%s", firstNames.c_str())) / 2;
+    ofr.drawString(label.c_str(), nameX, 378, TFT_CYAN, TFT_BLACK);
+    ofr.drawString(firstNames.c_str(), nameX + labelWidth + gap, 378, TFT_WHITE, TFT_BLACK);
+    if (secondNames.length() > 0) ofr.cdrawString(secondNames.c_str(), centerWidth, 404, TFT_WHITE, TFT_BLACK);
+    ofr.setFontSize(16);
+    const char *holiday = polishHolidayName(1900 + today.tm_year, today.tm_mon + 1, today.tm_mday);
+    if (holiday != nullptr) ofr.cdrawString(holiday, centerWidth, 432, COLOR_SUNDAY, TFT_BLACK);
+  }
+#endif
 
   ofr.setFontSize(14);
   ofr.cdrawString(CALENDAR_HINT.c_str(), centerWidth, 458, TFT_DARKGREY, TFT_BLACK);
@@ -812,7 +845,7 @@ void drawAboutScreen() {
   qrcode_initText(&qrcode, qrData, qrVersion, ECC_MEDIUM, PROJECT_URL);
   int16_t qrSize = (qrcode.size + 2 * quietZone) * moduleSize;
   int16_t qrX = (tft.width() - qrSize) / 2;
-  int16_t qrY = 102;
+  int16_t qrY = 112;
   tft.fillRect(qrX, qrY, qrSize, qrSize, TFT_WHITE);
   for (uint8_t y = 0; y < qrcode.size; y++) {
     for (uint8_t x = 0; x < qrcode.size; x++) {
@@ -825,24 +858,19 @@ void drawAboutScreen() {
 
   // device info
   String line = "IP " + WiFi.localIP().toString() + "   WiFi " + String(WiFi.RSSI()) + " dBm";
-  ofr.cdrawString(line.c_str(), centerWidth, 354, TFT_WHITE, TFT_BLACK);
+  ofr.cdrawString(line.c_str(), centerWidth, 372, TFT_WHITE, TFT_BLACK);
   time_t updated = time(nullptr) - (millis() - lastUpdateMillis) / 1000;
   strftime(timestampBuffer, sizeof(timestampBuffer), UI_TIME_FORMAT_NO_SECONDS, localtime(&updated));
   line = ABOUT_LAST_UPDATE + ": " + timestampBuffer;
-  ofr.cdrawString(line.c_str(), centerWidth, 372, TFT_WHITE, TFT_BLACK);
+  ofr.cdrawString(line.c_str(), centerWidth, 392, TFT_WHITE, TFT_BLACK);
   uint32_t uptime = millis() / 1000;
   char uptimeText[24];
   snprintf(uptimeText, sizeof(uptimeText), "%ud %02u:%02u", (unsigned)(uptime / 86400),
            (unsigned)(uptime % 86400 / 3600), (unsigned)(uptime % 3600 / 60));
   line = ABOUT_UPTIME + ": " + uptimeText;
-  ofr.cdrawString(line.c_str(), centerWidth, 390, TFT_WHITE, TFT_BLACK);
+  ofr.cdrawString(line.c_str(), centerWidth, 412, TFT_WHITE, TFT_BLACK);
 
-  ofr.cdrawString(ABOUT_HINT.c_str(), centerWidth, 408, TFT_DARKGREY, TFT_BLACK);
-
-  // button to the settings screen
-  tft.drawRoundRect(60, 432, 200, 38, 8, TFT_CYAN);
-  ofr.setFontSize(20);
-  ofr.cdrawString(ABOUT_SETTINGS_BUTTON.c_str(), centerWidth, 440, TFT_CYAN, TFT_BLACK);
+  ofr.cdrawString(ABOUT_HINT.c_str(), centerWidth, 458, TFT_DARKGREY, TFT_BLACK);
 }
 
 // ---- settings screen --------------------------------------------------------------------------------------------
@@ -947,9 +975,12 @@ void drawSettingsScreen() {
     }
   }
 
-  tft.drawRoundRect(60, 432, 200, 38, 8, TFT_LIGHTGREY);
+  // two buttons: back to the main screen and the about screen
   ofr.setFontSize(20);
-  ofr.cdrawString(SETTINGS_BACK.c_str(), centerWidth, 440, TFT_LIGHTGREY, TFT_BLACK);
+  tft.drawRoundRect(20, 432, 130, 38, 8, TFT_LIGHTGREY);
+  ofr.cdrawString(SETTINGS_BACK.c_str(), 85, 440, TFT_LIGHTGREY, TFT_BLACK);
+  tft.drawRoundRect(170, 432, 130, 38, 8, TFT_CYAN);
+  ofr.cdrawString(ABOUT_TITLE.c_str(), 235, 440, TFT_CYAN, TFT_BLACK);
 }
 
 void leaveSettings() {
@@ -961,7 +992,7 @@ void leaveSettings() {
     lastUpdateMillis = 0;
     return;
   }
-  drawAboutScreen();
+  drawMainScreen();
 }
 
 // Brightness as a slider: the position along the bar sets the level, live while the finger moves. Returns true if the
@@ -992,7 +1023,13 @@ void handleSettingsDrag(uint16_t x, uint16_t y) {
 
 void handleSettingsTap(uint16_t x, uint16_t y) {
   if (y >= SETTINGS_FOOTER_Y) {
-    leaveSettings();
+    // left button = back to the main screen, right button = about screen
+    if (x < centerWidth) {
+      leaveSettings();
+    } else {
+      saveAppSettings();
+      drawAboutScreen();
+    }
     return;
   }
   if (y < SETTINGS_ROW_TOP) return;

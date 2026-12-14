@@ -30,7 +30,6 @@ const String ABOUT_UPTIME = "Uptime";
 const String ABOUT_HINT = "Touch to go back";
 const String CLOCK_HINT = "Touch to go back";
 
-const String ABOUT_SETTINGS_BUTTON = "Settings";
 const String SETTINGS_TITLE = "Settings";
 const String SETTINGS_BRIGHTNESS = "Brightness";
 const String SETTINGS_NIGHT_MODE = "Night mode";

@@ -30,7 +30,6 @@ const String ABOUT_UPTIME = "Czas pracy";
 const String ABOUT_HINT = "Dotknij, aby wrócić";
 const String CLOCK_HINT = "Dotknij, aby wrócić";
 
-const String ABOUT_SETTINGS_BUTTON = "Ustawienia";
 const String SETTINGS_TITLE = "Ustawienia";
 const String SETTINGS_BRIGHTNESS = "Jasność";
 const String SETTINGS_NIGHT_MODE = "Tryb nocny";
