@@ -4,6 +4,8 @@
 
 Ten projekt bazuje na oryginalnym repozytorium ThingPulse (`esp32-weather-station-touch`), ale został dostosowany pod wygodniejszą konfigurację, polskie realia i codzienne użycie bez edycji kodu.
 
+> Zdjęcia ekranów używane w tym opisie znajdują się w katalogu [`docs/`](docs/).
+
 ## Co zostało zmienione
 
 ### 1) Konfiguracja przeniesiona z kodu do pamięci urządzenia
@@ -24,10 +26,10 @@ Ten projekt bazuje na oryginalnym repozytorium ThingPulse (`esp32-weather-statio
 
 gdy chcesz zmienić dane:
 
-<img width="397" height="600" alt="20261209_192344" src="https://github.com/user-attachments/assets/5a093d97-e510-4ac5-ba7c-a5dcbc25e92f" />
+<img height="600" alt="start wifi" src="docs/start_wifi.jpg" />
 
 
-<img width="383" height="600" alt="20261209_192402" src="https://github.com/user-attachments/assets/0a41ceef-3491-4f0a-b7ee-38bbea7e47d8" />
+<img height="600" alt="ustawienia portalu" src="docs/portal_ustawienia.jpg" />
 
 
 <img width="515" height="600" alt="2026-12-10_093957" src="https://github.com/user-attachments/assets/7fc62d7b-88bd-4282-a523-dc7285943018" />
@@ -45,15 +47,19 @@ gdy chcesz zmienić dane:
 - Ekran „Ostatnie 3 dni” pokazuje zapisaną historię temperatury i ciśnienia z bieżącej pogody (próbka co aktualizację, nie częściej niż co 10 min). Historia jest zapisywana w pamięci flash (LittleFS, plik `/history.bin`), więc przetrwa zanik zasilania. Zwykłe wgranie programu jej nie kasuje, ale „Upload Filesystem Image” tak. Przerwy w danych dłuższe niż 2 h (np. wyłączone urządzenie) nie są łączone linią. Na tym ekranie dotknięcie górnej połowy wraca do prognozy, a dolnej na ekran główny.
 - Na ekranie wyświetlana jest instrukcja połączenia i adres konfiguracyjny (192.168.4.1).
 
-<img width="353" height="600" alt="20261211_191323" src="https://github.com/user-attachments/assets/41ce4f7e-c1d9-4319-b517-71e4ca1cd4ef" />
+<img height="600" alt="prognoza" src="docs/prognoza.jpg" />
 
-Ekran kalendarza:
+Ekran kalendarza (z imieninami i świętami):
 
-<img width="338" height="600" alt="kalendarz" src="docs/kalendarz.jpg" />
+<img height="600" alt="kalendarz" src="docs/kalendarz.jpg" />
 
 Zegar analogowy (krótkie dotknięcie prawej połowy pola z zegarem i datą):
 
-<img width="338" height="600" alt="zegar analogowy" src="docs/zegar_analog.jpg" />
+<img height="600" alt="zegar analogowy" src="docs/zegar_analog.jpg" />
+
+Ekran ustawień (pole ze słońcem i księżycem):
+
+<img height="600" alt="ustawienia" src="docs/ustawienia.jpg" />
 
 ### 4) Obsługa dotyku (FT6236 i XPT2046)
 Typ dotyku wybiera się raz w pliku `src/settings.h` (to ustawienie kompilacji, nie zmienia się razem z siecią Wi‑Fi):
