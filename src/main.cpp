@@ -776,12 +776,26 @@ void drawAnalogDate(const struct tm &date) {
   else if (date.tm_wday == 6) weekdayColor = COLOR_SATURDAY;
   String weekdayText = WEEKDAYS[date.tm_wday];
   strftime(timestampBuffer, sizeof(timestampBuffer), UI_DATE_FORMAT, &date);
-  String dateText = String(", ") + timestampBuffer;
+  String dateText = String(" ") + timestampBuffer;
   int32_t weekdayWidth = ofr.getTextWidth("%s", weekdayText.c_str());
   int32_t totalWidth = weekdayWidth + ofr.getTextWidth("%s", dateText.c_str());
   int32_t dateX = centerWidth - totalWidth / 2;
   ofr.drawString(weekdayText.c_str(), dateX, y, weekdayColor, TFT_BLACK);
   ofr.drawString(dateText.c_str(), dateX + weekdayWidth, y, TFT_WHITE, TFT_BLACK);
+}
+
+// 12, 3, 6 and 9 inside the hour marks; the hands pass over them, so updateAnalogClock() redraws them when needed
+void drawAnalogNumerals() {
+  const char *labels[] = {"12", "3", "6", "9"};
+  const int angles[] = {0, 90, 180, 270};
+  const int radius = 100;
+  ofr.setFontSize(24);
+  for (int i = 0; i < 4; i++) {
+    float radians = angles[i] * DEG_TO_RAD;
+    int16_t x = centerWidth + lroundf(radius * sinf(radians));
+    int16_t y = ANALOG_CENTER_Y - lroundf(radius * cosf(radians)) - 14;
+    ofr.cdrawString(labels[i], x, y, TFT_WHITE, TFT_BLACK);
+  }
 }
 
 void drawAnalogDial() {
@@ -802,6 +816,7 @@ void drawAnalogDial() {
                    lroundf(centerWidth + outer * s), lroundf(ANALOG_CENTER_Y - outer * c), TFT_LIGHTGREY);
     }
   }
+  drawAnalogNumerals();
 }
 
 void drawAnalogClockScreen() {
@@ -833,6 +848,14 @@ void updateAnalogClock() {
   const uint16_t darkRed = tft.color565(200, 0, 0);
 
   bool minuteChanged = local.tm_min != analogLastMinute;
+  // a hand close to 12, 3, 6 or 9 o'clock can cut a piece out of the numeral when it is erased or drawn
+  auto nearNumeral = [](float degrees) {
+    int offset = ((int)lroundf(degrees)) % 90;
+    if (offset > 45) offset -= 90;
+    return abs(offset) <= 15;
+  };
+  bool redrawNumerals = analogHandsDrawn && (nearNumeral(analogSecondDegrees) ||
+                                             (minuteChanged && nearNumeral(analogMinuteDegrees)));
   if (analogHandsDrawn) {
     drawHand(analogSecondDegrees, secondLength, 2, 30, TFT_BLACK, TFT_BLACK);
     if (minuteChanged) {
@@ -848,6 +871,7 @@ void updateAnalogClock() {
   }
   analogSecondDegrees = local.tm_sec * 6.0f;
 
+  if (redrawNumerals) drawAnalogNumerals();
   // the hour and minute hands are redrawn every time because erasing the second hand can cut a piece out of them
   drawHand(analogHourDegrees, hourLength, 7, 15, light, dark);
   drawHand(analogMinuteDegrees, minuteLength, 6, 15, light, dark);
@@ -868,19 +892,19 @@ void drawTimeAndDate() {
   timeSprite.fillSprite(TFT_BLACK);
   ofr.setDrawer(timeSprite);
 
-  // Date: weekday colored (Mon-Fri green, Sat blue, Sun red), rest white; centered as a whole
-  ofr.setFontSize(16);
+  // Date: weekday colored (Mon-Fri green, Sat blue, Sun red), rest white; centered as a whole. Same size as the pressure.
+  ofr.setFontSize(18);
   uint16_t weekdayColor = TFT_GREEN;
   if (weekday == 0) weekdayColor = COLOR_SUNDAY;
   else if (weekday == 6) weekdayColor = COLOR_SATURDAY;
 
   String weekdayText = WEEKDAYS[weekday];
-  String dateText = ", " + getCurrentTimestamp(UI_DATE_FORMAT);
+  String dateText = " " + getCurrentTimestamp(UI_DATE_FORMAT);
   int32_t weekdayWidth = ofr.getTextWidth("%s", weekdayText.c_str());
   int32_t totalWidth = weekdayWidth + ofr.getTextWidth("%s", dateText.c_str());
   int32_t dateX = centerWidth - totalWidth / 2;
-  ofr.drawString(weekdayText.c_str(), dateX, 10, weekdayColor, TFT_BLACK);
-  ofr.drawString(dateText.c_str(), dateX + weekdayWidth, 10, TFT_WHITE, TFT_BLACK);
+  ofr.drawString(weekdayText.c_str(), dateX, 8, weekdayColor, TFT_BLACK);
+  ofr.drawString(dateText.c_str(), dateX + weekdayWidth, 8, TFT_WHITE, TFT_BLACK);
 
   // Time
   ofr.setFontSize(48);
