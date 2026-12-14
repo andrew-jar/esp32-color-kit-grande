@@ -21,6 +21,7 @@
 #include "display.h"
 #include "persistence.h"
 #include "settings.h"
+#include "app_settings.h"
 #include "history.h"
 #include "util.h"
 
@@ -39,8 +40,13 @@ GfxUi ui = GfxUi(&tft, &ofr);
 unsigned long lastTimeSyncMillis = 0;
 unsigned long lastUpdateMillis = 0;
 // which screen is shown
-enum Screen { SCREEN_MAIN, SCREEN_FORECAST, SCREEN_HISTORY, SCREEN_CALENDAR, SCREEN_ABOUT, SCREEN_ANALOG };
+enum Screen { SCREEN_MAIN, SCREEN_FORECAST, SCREEN_HISTORY, SCREEN_CALENDAR, SCREEN_ABOUT, SCREEN_ANALOG,
+              SCREEN_SETTINGS, SCREEN_CONFIRM_CALIBRATION };
 Screen currentScreen = SCREEN_MAIN;
+// set when a setting needs fresh data (units): the weather is reloaded when the settings screen is left
+bool settingsRefreshNeeded = false;
+// touches are ignored until this time (the last tap of a calibration must not press a button)
+unsigned long touchIgnoreUntil = 0;
 // shown month of the calendar screen, in months from the current one
 int calendarMonthOffset = 0;
 
@@ -63,6 +69,8 @@ const uint16_t COLOR_SUNDAY = 0xFB6C; // rgb(255, 110, 100)
 const uint16_t ZONE_CLOCK_END_Y = 90;
 const uint16_t ZONE_WEATHER_END_Y = 230;
 const uint16_t ZONE_FORECAST_END_Y = 355;
+// the "Settings" button at the bottom of the about screen
+const uint16_t ABOUT_BUTTON_ZONE_Y = 425;
 
 const int16_t centerWidth = tft.width() / 2;
 
@@ -88,6 +96,12 @@ void drawCalendarScreen();
 void drawAboutScreen();
 void drawAnalogClockScreen();
 void updateAnalogClock();
+void drawSettingsScreen();
+void drawCalibrationConfirmScreen();
+void handleSettingsTap(uint16_t x, uint16_t y);
+void handleSettingsDrag(uint16_t x, uint16_t y);
+void handleCalibrationConfirmTap(uint16_t x, uint16_t y);
+void applyBacklight();
 void drawLineChart(int16_t top, const char *title, const uint32_t *times, const float *values, uint16_t count,
                    uint32_t xStart, uint32_t xEnd, uint32_t maxGapSeconds, uint16_t color);
 void drawAstro();
@@ -120,10 +134,12 @@ void setup(void) {
   logMemoryStats();
 
   loadConfig();
+  loadAppSettings();
   pinMode(CONFIG_BUTTON_PIN, INPUT_PULLUP);
 
   initJpegDecoder();
   initTft(&tft);
+  applyBacklight();
   timeSprite.createSprite(timeSpritePos.width, timeSpritePos.height);
 
   initFileSystem();
@@ -143,9 +159,11 @@ void loop(void) {
   // update if
   // - never (successfully) updated before OR
   // - last sync too far back
+  // (not while a setting is being edited)
+  bool editingSettings = currentScreen == SCREEN_SETTINGS || currentScreen == SCREEN_CONFIRM_CALIBRATION;
   if (lastTimeSyncMillis == 0 ||
       lastUpdateMillis == 0 ||
-      (millis() - lastUpdateMillis) > UPDATE_INTERVAL_MINUTES * 60UL * 1000UL) {
+      (!editingSettings && (millis() - lastUpdateMillis) > appSettings.updateMinutes * 60UL * 1000UL)) {
     // the analog clock stays on the screen after the update
     bool wasAnalogClock = currentScreen == SCREEN_ANALOG;
     unsigned long previousUpdateMillis = lastUpdateMillis;
@@ -156,6 +174,15 @@ void loop(void) {
   checkConfigButton();
   checkTouch();
   if (currentScreen == SCREEN_ANALOG) updateAnalogClock();
+
+#ifdef TFT_BL
+  // the night mode starts and ends by the clock
+  static unsigned long lastBacklightCheck = 0;
+  if (millis() - lastBacklightCheck > 30000) {
+    lastBacklightCheck = millis();
+    applyBacklight();
+  }
+#endif
 
 #ifdef TOUCH_DEBUG
   uint16_t touchX, touchY;
@@ -206,12 +233,64 @@ void openConfigPortal() {
   lastUpdateMillis = 0;
 }
 
-// Long press on the BOOT button opens the configuration portal at any time.
+// BOOT button: holding it for CONFIG_BUTTON_HOLD_MS and releasing opens the configuration portal at any time. With an
+// XPT2046 touch screen holding it for BOOT_CALIBRATION_HOLD_MS starts the touch calibration instead: the way out when the
+// touch screen no longer reacts. Without such a screen the portal opens as soon as the time is reached.
 void checkConfigButton() {
-  if (digitalRead(CONFIG_BUTTON_PIN) == LOW &&
-      configInputHeld(CONFIG_BUTTON_HOLD_MS, TOUCH_SETTINGS_HOLD_MS, 500)) {
+  const unsigned long BOOT_CALIBRATION_HOLD_MS = 5000;
+  if (digitalRead(CONFIG_BUTTON_PIN) != LOW) return;
+
+  unsigned long start = millis();
+  bool hintShown = false;
+  while (digitalRead(CONFIG_BUTTON_PIN) == LOW) {
+    unsigned long held = millis() - start;
+    if (held >= CONFIG_BUTTON_HOLD_MS) {
+      if (TOUCH_TYPE != TOUCH_XPT2046) {
+        openConfigPortal();
+        return;
+      }
+      if (!hintShown) {
+        hintShown = true;
+        ofr.setFontSize(14);
+        ofr.cdrawString(BOOT_HINT.c_str(), centerWidth, tft.height() - 30, TFT_YELLOW, TFT_BLACK);
+      }
+    }
+    delay(20);
+  }
+
+  unsigned long held = millis() - start;
+  if (TOUCH_TYPE == TOUCH_XPT2046 && held >= BOOT_CALIBRATION_HOLD_MS) {
+    recalibrateXpt2046(&tft);
+    touchIgnoreUntil = millis() + 600;
+    // the screen is redrawn from scratch
+    lastUpdateMillis = 0;
+  } else if (held >= CONFIG_BUTTON_HOLD_MS) {
     openConfigPortal();
   }
+}
+
+// The five brightness levels as the duty cycle (0-255) of the backlight PWM; level 4 is the former fixed brightness.
+const uint8_t BRIGHTNESS_DUTY[] = {20, 60, 110, 200, 255};
+
+// True while the night mode is on and the local time is between nightFrom and nightTo.
+bool nightModeActive() {
+  if (!appSettings.nightMode || appSettings.nightFrom == appSettings.nightTo) return false;
+  time_t now = time(nullptr);
+  if (!historyTimeIsValid(now)) return false;
+  struct tm local;
+  localtime_r(&now, &local);
+  uint8_t hour = local.tm_hour;
+  if (appSettings.nightFrom < appSettings.nightTo) return hour >= appSettings.nightFrom && hour < appSettings.nightTo;
+  return hour >= appSettings.nightFrom || hour < appSettings.nightTo;
+}
+
+// Sets the backlight from the brightness setting (the lowest level at night). Without a backlight pin the display
+// brightness is not controlled by the program.
+void applyBacklight() {
+#ifdef TFT_BL
+  uint8_t level = nightModeActive() ? 1 : appSettings.brightness;
+  ledcWrite(0, BRIGHTNESS_DUTY[level - 1]);
+#endif
 }
 
 // Touch screen, evaluated without blocking. Main screen: a short tap on the left half of the clock opens the calendar,
@@ -234,17 +313,23 @@ void checkTouch() {
 
   uint16_t x, y;
   unsigned long now = millis();
+  if (now < touchIgnoreUntil) {
+    touchStart = 0;
+    hintShown = false;
+    return;
+  }
   if (readTouch(&ts, &tft, &x, &y)) {
     lastTouchSeen = now;
     lastTouchX = x;
     lastTouchY = y;
     if (touchStart == 0) touchStart = now;
     unsigned long held = now - touchStart;
+    if (currentScreen == SCREEN_SETTINGS) handleSettingsDrag(x, y);
     if (held >= TOUCH_SETTINGS_HOLD_MS) {
       touchStart = 0;
       hintShown = false;
       openConfigPortal();
-    } else if (held > TOUCH_TAP_MAX_MS && !hintShown && lastUpdateMillis != 0) {
+    } else if (held > TOUCH_TAP_MAX_MS && !hintShown && lastUpdateMillis != 0 && currentScreen != SCREEN_SETTINGS) {
       // too long for a tap: tell that holding opens the settings
       hintShown = true;
       ofr.setFontSize(16);
@@ -267,6 +352,8 @@ void checkTouch() {
     else if (currentScreen == SCREEN_CALENDAR) drawCalendarScreen();
     else if (currentScreen == SCREEN_ABOUT) drawAboutScreen();
     else if (currentScreen == SCREEN_ANALOG) drawAnalogClockScreen();
+    else if (currentScreen == SCREEN_SETTINGS) drawSettingsScreen();
+    else if (currentScreen == SCREEN_CONFIRM_CALIBRATION) drawCalibrationConfirmScreen();
     else drawMainScreen();
     return;
   }
@@ -279,7 +366,15 @@ void checkTouch() {
   } else if (currentScreen == SCREEN_HISTORY) {
     if (upperHalf) drawForecastScreen();
     else drawMainScreen();
-  } else if (currentScreen == SCREEN_ABOUT || currentScreen == SCREEN_ANALOG) {
+  } else if (currentScreen == SCREEN_ABOUT) {
+    // the button at the bottom opens the settings, a tap anywhere else goes back
+    if (lastTouchY >= ABOUT_BUTTON_ZONE_Y) drawSettingsScreen();
+    else drawMainScreen();
+  } else if (currentScreen == SCREEN_SETTINGS) {
+    handleSettingsTap(lastTouchX, lastTouchY);
+  } else if (currentScreen == SCREEN_CONFIRM_CALIBRATION) {
+    handleCalibrationConfirmTap(lastTouchX, lastTouchY);
+  } else if (currentScreen == SCREEN_ANALOG) {
     drawMainScreen();
   } else if (currentScreen == SCREEN_CALENDAR) {
     // upper third = previous month, middle third = back, lower third = next month
@@ -616,7 +711,8 @@ void drawHistoryScreen() {
   for (uint16_t i = 0; i < historyCount; i++) {
     if (history[i].time < windowStart || history[i].time > now) continue;
     chartTimes[count] = history[i].time;
-    chartTemperatures[count] = history[i].temperature / 10.0f;
+    float celsius = history[i].temperature / 10.0f;
+    chartTemperatures[count] = IS_METRIC ? celsius : celsius * 1.8f + 32;
     chartPressures[count] = history[i].pressure;
     count++;
   }
@@ -716,7 +812,7 @@ void drawAboutScreen() {
   qrcode_initText(&qrcode, qrData, qrVersion, ECC_MEDIUM, PROJECT_URL);
   int16_t qrSize = (qrcode.size + 2 * quietZone) * moduleSize;
   int16_t qrX = (tft.width() - qrSize) / 2;
-  int16_t qrY = 112;
+  int16_t qrY = 102;
   tft.fillRect(qrX, qrY, qrSize, qrSize, TFT_WHITE);
   for (uint8_t y = 0; y < qrcode.size; y++) {
     for (uint8_t x = 0; x < qrcode.size; x++) {
@@ -729,19 +825,249 @@ void drawAboutScreen() {
 
   // device info
   String line = "IP " + WiFi.localIP().toString() + "   WiFi " + String(WiFi.RSSI()) + " dBm";
-  ofr.cdrawString(line.c_str(), centerWidth, 372, TFT_WHITE, TFT_BLACK);
+  ofr.cdrawString(line.c_str(), centerWidth, 354, TFT_WHITE, TFT_BLACK);
   time_t updated = time(nullptr) - (millis() - lastUpdateMillis) / 1000;
   strftime(timestampBuffer, sizeof(timestampBuffer), UI_TIME_FORMAT_NO_SECONDS, localtime(&updated));
   line = ABOUT_LAST_UPDATE + ": " + timestampBuffer;
-  ofr.cdrawString(line.c_str(), centerWidth, 392, TFT_WHITE, TFT_BLACK);
+  ofr.cdrawString(line.c_str(), centerWidth, 372, TFT_WHITE, TFT_BLACK);
   uint32_t uptime = millis() / 1000;
   char uptimeText[24];
   snprintf(uptimeText, sizeof(uptimeText), "%ud %02u:%02u", (unsigned)(uptime / 86400),
            (unsigned)(uptime % 86400 / 3600), (unsigned)(uptime % 3600 / 60));
   line = ABOUT_UPTIME + ": " + uptimeText;
-  ofr.cdrawString(line.c_str(), centerWidth, 412, TFT_WHITE, TFT_BLACK);
+  ofr.cdrawString(line.c_str(), centerWidth, 390, TFT_WHITE, TFT_BLACK);
 
-  ofr.cdrawString(ABOUT_HINT.c_str(), centerWidth, 458, TFT_DARKGREY, TFT_BLACK);
+  ofr.cdrawString(ABOUT_HINT.c_str(), centerWidth, 408, TFT_DARKGREY, TFT_BLACK);
+
+  // button to the settings screen
+  tft.drawRoundRect(60, 432, 200, 38, 8, TFT_CYAN);
+  ofr.setFontSize(20);
+  ofr.cdrawString(ABOUT_SETTINGS_BUTTON.c_str(), centerWidth, 440, TFT_CYAN, TFT_BLACK);
+}
+
+// ---- settings screen --------------------------------------------------------------------------------------------
+
+enum SettingsRow { ROW_BRIGHTNESS, ROW_NIGHT_MODE, ROW_NIGHT_FROM, ROW_NIGHT_TO, ROW_UNITS, ROW_INTERVAL,
+                   ROW_CALIBRATION, ROW_WIFI };
+
+const int16_t SETTINGS_ROW_TOP = 52;
+const int16_t SETTINGS_ROW_HEIGHT = 46;
+// taps below this line go back (the "Back" button)
+const int16_t SETTINGS_FOOTER_Y = 425;
+// the brightness bar: five segments, also a slider (touch and slide along it)
+const int16_t BAR_SEGMENT_WIDTH = 38;
+const int16_t BAR_SEGMENT_GAP = 4;
+const int16_t BAR_WIDTH = 5 * BAR_SEGMENT_WIDTH + 4 * BAR_SEGMENT_GAP;
+const int16_t BAR_X = 308 - BAR_WIDTH;
+
+// the rows that are shown: the brightness ones need a backlight pin, the calibration only exists for resistive touch
+uint8_t settingsRows(SettingsRow *rows) {
+  uint8_t count = 0;
+#ifdef TFT_BL
+  rows[count++] = ROW_BRIGHTNESS;
+  rows[count++] = ROW_NIGHT_MODE;
+  if (appSettings.nightMode) {
+    rows[count++] = ROW_NIGHT_FROM;
+    rows[count++] = ROW_NIGHT_TO;
+  }
+#endif
+  rows[count++] = ROW_UNITS;
+  rows[count++] = ROW_INTERVAL;
+  if (TOUCH_TYPE == TOUCH_XPT2046) rows[count++] = ROW_CALIBRATION;
+  rows[count++] = ROW_WIFI;
+  return count;
+}
+
+// the brightness is always the first row (it only exists with a backlight pin)
+void drawBrightnessBar() {
+  for (int segment = 0; segment < 5; segment++) {
+    uint16_t color = segment < appSettings.brightness ? TFT_CYAN : 0x39E7;
+    tft.fillRoundRect(BAR_X + segment * (BAR_SEGMENT_WIDTH + BAR_SEGMENT_GAP), SETTINGS_ROW_TOP + 6,
+                      BAR_SEGMENT_WIDTH, 34, 4, color);
+  }
+}
+
+void drawSettingsScreen() {
+  currentScreen = SCREEN_SETTINGS;
+  tft.fillScreen(TFT_BLACK);
+  ofr.setFontSize(24);
+  ofr.cdrawString(SETTINGS_TITLE.c_str(), centerWidth, 8, TFT_YELLOW, TFT_BLACK);
+
+  SettingsRow rows[8];
+  uint8_t count = settingsRows(rows);
+  for (uint8_t i = 0; i < count; i++) {
+    int16_t y = SETTINGS_ROW_TOP + i * SETTINGS_ROW_HEIGHT;
+    tft.drawFastHLine(10, y + SETTINGS_ROW_HEIGHT - 1, tft.width() - 20, 0x4228);
+    String label;
+    String value;
+    uint16_t valueColor = TFT_CYAN;
+    switch (rows[i]) {
+      case ROW_BRIGHTNESS:
+        label = SETTINGS_BRIGHTNESS;
+        break;
+      case ROW_NIGHT_MODE:
+        label = SETTINGS_NIGHT_MODE;
+        value = appSettings.nightMode ? SETTINGS_ON : SETTINGS_OFF;
+        valueColor = appSettings.nightMode ? TFT_GREEN : TFT_LIGHTGREY;
+        break;
+      case ROW_NIGHT_FROM:
+      case ROW_NIGHT_TO: {
+        bool from = rows[i] == ROW_NIGHT_FROM;
+        char hourText[16];
+        snprintf(hourText, sizeof(hourText), "< %02d:00 >", from ? appSettings.nightFrom : appSettings.nightTo);
+        label = from ? SETTINGS_NIGHT_FROM : SETTINGS_NIGHT_TO;
+        value = hourText;
+        break;
+      }
+      case ROW_UNITS:
+        label = SETTINGS_UNITS;
+        value = appSettings.metric ? SETTINGS_UNITS_METRIC : SETTINGS_UNITS_IMPERIAL;
+        break;
+      case ROW_INTERVAL:
+        label = SETTINGS_INTERVAL;
+        value = String(appSettings.updateMinutes) + " min";
+        break;
+      case ROW_CALIBRATION:
+        label = SETTINGS_CALIBRATION;
+        value = SETTINGS_RUN;
+        valueColor = TFT_YELLOW;
+        break;
+      case ROW_WIFI:
+        label = SETTINGS_WIFI;
+        value = SETTINGS_OPEN;
+        valueColor = TFT_YELLOW;
+        break;
+    }
+    ofr.setFontSize(18);
+    ofr.drawString(label.c_str(), 12, y + 12, TFT_WHITE, TFT_BLACK);
+    if (rows[i] == ROW_BRIGHTNESS) {
+      drawBrightnessBar();
+    } else {
+      ofr.rdrawString(value.c_str(), 308, y + 12, valueColor, TFT_BLACK);
+    }
+  }
+
+  tft.drawRoundRect(60, 432, 200, 38, 8, TFT_LIGHTGREY);
+  ofr.setFontSize(20);
+  ofr.cdrawString(SETTINGS_BACK.c_str(), centerWidth, 440, TFT_LIGHTGREY, TFT_BLACK);
+}
+
+void leaveSettings() {
+  // the brightness slider changes the value without saving it on every move
+  saveAppSettings();
+  if (settingsRefreshNeeded) {
+    // the units changed: reload the weather, the main screen is drawn afterwards
+    settingsRefreshNeeded = false;
+    lastUpdateMillis = 0;
+    return;
+  }
+  drawAboutScreen();
+}
+
+// Brightness as a slider: the position along the bar sets the level, live while the finger moves. Returns true if the
+// touch is on the brightness row. The bar is drawn again only when the level changes.
+bool setBrightnessFromTouch(uint16_t x, uint16_t y) {
+#ifdef TFT_BL
+  if (y < SETTINGS_ROW_TOP || y >= SETTINGS_ROW_TOP + SETTINGS_ROW_HEIGHT) return false;
+  // a little room around the bar so that its ends are easy to hit; the label on the left does nothing
+  const int16_t margin = 10;
+  if (x < BAR_X - margin) return true;
+  int level = 1 + ((int)x - (BAR_X - margin)) * 5 / (BAR_WIDTH + 2 * margin);
+  level = constrain(level, 1, 5);
+  if (level != appSettings.brightness) {
+    appSettings.brightness = level;
+    applyBacklight();
+    drawBrightnessBar();
+  }
+  return true;
+#else
+  return false;
+#endif
+}
+
+// called while the screen is touched on the settings screen: only the brightness slider reacts to a moving finger
+void handleSettingsDrag(uint16_t x, uint16_t y) {
+  setBrightnessFromTouch(x, y);
+}
+
+void handleSettingsTap(uint16_t x, uint16_t y) {
+  if (y >= SETTINGS_FOOTER_Y) {
+    leaveSettings();
+    return;
+  }
+  if (y < SETTINGS_ROW_TOP) return;
+  SettingsRow rows[8];
+  uint8_t count = settingsRows(rows);
+  uint8_t index = (y - SETTINGS_ROW_TOP) / SETTINGS_ROW_HEIGHT;
+  if (index >= count) return;
+
+  switch (rows[index]) {
+    case ROW_BRIGHTNESS:
+      // already set while touching, only the saving is left
+      setBrightnessFromTouch(x, y);
+      saveAppSettings();
+      return;
+    case ROW_NIGHT_MODE:
+      appSettings.nightMode = !appSettings.nightMode;
+      break;
+    case ROW_NIGHT_FROM:
+      // left half of the row = earlier, right half = later
+      appSettings.nightFrom = (appSettings.nightFrom + (x < centerWidth ? 23 : 1)) % 24;
+      break;
+    case ROW_NIGHT_TO:
+      appSettings.nightTo = (appSettings.nightTo + (x < centerWidth ? 23 : 1)) % 24;
+      break;
+    case ROW_UNITS:
+      appSettings.metric = !appSettings.metric;
+      IS_METRIC = appSettings.metric;
+      settingsRefreshNeeded = true;
+      break;
+    case ROW_INTERVAL:
+      for (uint8_t i = 0; i < UPDATE_INTERVAL_COUNT; i++) {
+        if (UPDATE_INTERVALS[i] == appSettings.updateMinutes) {
+          appSettings.updateMinutes = UPDATE_INTERVALS[(i + 1) % UPDATE_INTERVAL_COUNT];
+          break;
+        }
+      }
+      break;
+    case ROW_CALIBRATION:
+      drawCalibrationConfirmScreen();
+      return;
+    case ROW_WIFI:
+      openConfigPortal();
+      return;
+  }
+  saveAppSettings();
+  applyBacklight();
+  drawSettingsScreen();
+}
+
+void drawCalibrationConfirmScreen() {
+  currentScreen = SCREEN_CONFIRM_CALIBRATION;
+  tft.fillScreen(TFT_BLACK);
+  ofr.setFontSize(24);
+  ofr.cdrawString(CALIBRATION_QUESTION.c_str(), centerWidth, 110, TFT_YELLOW, TFT_BLACK);
+  ofr.setFontSize(16);
+  ofr.cdrawString(CALIBRATION_INFO.c_str(), centerWidth, 160, TFT_WHITE, TFT_BLACK);
+  tft.drawRoundRect(30, 250, 120, 50, 8, TFT_GREEN);
+  tft.drawRoundRect(170, 250, 120, 50, 8, TFT_LIGHTGREY);
+  ofr.setFontSize(20);
+  ofr.cdrawString(CALIBRATION_YES.c_str(), 90, 263, TFT_GREEN, TFT_BLACK);
+  ofr.cdrawString(CALIBRATION_NO.c_str(), 230, 263, TFT_LIGHTGREY, TFT_BLACK);
+}
+
+void handleCalibrationConfirmTap(uint16_t x, uint16_t y) {
+  if (y < 230 || y > 320) return;
+  if (x >= centerWidth) {
+    drawSettingsScreen();
+    return;
+  }
+  recalibrateXpt2046(&tft);
+  // wait until the last tap of the calibration is over and don't let it press a button
+  uint16_t touchX, touchY;
+  while (readTouch(&ts, &tft, &touchX, &touchY)) delay(20);
+  touchIgnoreUntil = millis() + 600;
+  drawSettingsScreen();
 }
 
 // Kite shaped hand pointing at the given angle (degrees, clockwise from 12 o'clock); the second colour fills one half for
@@ -1045,7 +1371,8 @@ void repaint() {
   }
 
   updateData(true);
-  recordHistory(currentWeather.temp, currentWeather.pressure);
+  // the history is kept in °C whatever the displayed units are
+  recordHistory(IS_METRIC ? currentWeather.temp : (currentWeather.temp - 32) / 1.8f, currentWeather.pressure);
 
   drawProgress("Gotowe", 100);
   lastUpdateMillis = millis();

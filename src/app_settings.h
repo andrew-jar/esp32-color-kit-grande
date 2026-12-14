@@ -1,0 +1,49 @@
+#pragma once
+
+#include <Preferences.h>
+
+#include "settings.h"
+
+// User settings of the settings screen, persisted in NVS flash. The defaults come from settings.h.
+struct AppSettings {
+  uint8_t brightness = 4;  // 1-5, only used when the backlight pin (TFT_BL) is defined
+  bool nightMode = false;  // dims the display between nightFrom and nightTo (local hours)
+  uint8_t nightFrom = 22;
+  uint8_t nightTo = 6;
+  bool metric = true;
+  uint8_t updateMinutes = UPDATE_INTERVAL_MINUTES;
+};
+
+AppSettings appSettings;
+
+const char *APP_SETTINGS_NAMESPACE = "app";
+const uint8_t UPDATE_INTERVALS[] = {20, 30, 60};
+const uint8_t UPDATE_INTERVAL_COUNT = sizeof(UPDATE_INTERVALS);
+
+void loadAppSettings() {
+  Preferences prefs;
+  prefs.begin(APP_SETTINGS_NAMESPACE, false);
+  appSettings.brightness = constrain(prefs.getUChar("brightness", appSettings.brightness), 1, 5);
+  appSettings.nightMode = prefs.getBool("night", appSettings.nightMode);
+  appSettings.nightFrom = prefs.getUChar("nightFrom", appSettings.nightFrom) % 24;
+  appSettings.nightTo = prefs.getUChar("nightTo", appSettings.nightTo) % 24;
+  appSettings.metric = prefs.getBool("metric", IS_METRIC);
+  uint8_t interval = prefs.getUChar("interval", appSettings.updateMinutes);
+  for (uint8_t i = 0; i < UPDATE_INTERVAL_COUNT; i++) {
+    if (UPDATE_INTERVALS[i] == interval) appSettings.updateMinutes = interval;
+  }
+  prefs.end();
+  IS_METRIC = appSettings.metric;
+}
+
+void saveAppSettings() {
+  Preferences prefs;
+  prefs.begin(APP_SETTINGS_NAMESPACE, false);
+  prefs.putUChar("brightness", appSettings.brightness);
+  prefs.putBool("night", appSettings.nightMode);
+  prefs.putUChar("nightFrom", appSettings.nightFrom);
+  prefs.putUChar("nightTo", appSettings.nightTo);
+  prefs.putBool("metric", appSettings.metric);
+  prefs.putUChar("interval", appSettings.updateMinutes);
+  prefs.end();
+}

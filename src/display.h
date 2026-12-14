@@ -42,6 +42,27 @@ bool touchAvailable = TOUCH_TYPE != TOUCH_NONE;
 // Called before a (blocking) XPT2046 calibration, return false to skip it.
 typedef bool (*CalibrationPrompt)();
 
+// XPT2046: starts the calibration (touch the marked corners) and stores the result in NVS flash. Blocks until done.
+void runXpt2046Calibration(TFT_eSPI *tft, uint16_t *calData) {
+  log_i("Touch calibration required, touch the marked corners.");
+  tft->fillScreen(TFT_BLACK);
+  tft->calibrateTouch(calData, TFT_MAGENTA, TFT_BLACK, 15);
+  Preferences prefs;
+  prefs.begin("touch", false);
+  prefs.putBytes("cal", calData, 5 * sizeof(uint16_t));
+  prefs.putUChar("rotation", TFT_ROTATION);
+  prefs.end();
+  log_i("Touch calibration saved: {%d, %d, %d, %d, %d}", calData[0], calData[1], calData[2], calData[3], calData[4]);
+  tft->fillScreen(TFT_BLACK);
+}
+
+// Calibrates again at run time (settings screen or BOOT button) and uses the new calibration at once.
+void recalibrateXpt2046(TFT_eSPI *tft) {
+  uint16_t calData[5];
+  runXpt2046Calibration(tft, calData);
+  tft->setTouch(calData);
+}
+
 // The XPT2046 calibration is stored in NVS flash. It's specific to the TFT rotation, a rotation change triggers a new one.
 void initXpt2046(TFT_eSPI *tft, CalibrationPrompt confirmCalibration) {
   uint16_t calData[5];
@@ -51,24 +72,17 @@ void initXpt2046(TFT_eSPI *tft, CalibrationPrompt confirmCalibration) {
   bool calibrated = !TOUCH_CALIBRATE_ON_BOOT &&
                     prefs.getUChar("rotation", 255) == TFT_ROTATION &&
                     prefs.getBytes("cal", calData, sizeof(calData)) == sizeof(calData);
+  prefs.end();
   if (calibrated) {
     log_i("Touch calibration loaded from flash.");
   } else {
     if (confirmCalibration != nullptr && !confirmCalibration()) {
-      prefs.end();
       touchAvailable = false;
       log_w("Touch calibration skipped, touch screen not used.");
       return;
     }
-    log_i("Touch calibration required, touch the marked corners.");
-    tft->fillScreen(TFT_BLACK);
-    tft->calibrateTouch(calData, TFT_MAGENTA, TFT_BLACK, 15);
-    prefs.putBytes("cal", calData, sizeof(calData));
-    prefs.putUChar("rotation", TFT_ROTATION);
-    log_i("Touch calibration saved: {%d, %d, %d, %d, %d}", calData[0], calData[1], calData[2], calData[3], calData[4]);
-    tft->fillScreen(TFT_BLACK);
+    runXpt2046Calibration(tft, calData);
   }
-  prefs.end();
 
   tft->setTouch(calData);
   log_i("Resistive XPT2046 touch started (CS pin %d).", TOUCH_CS);

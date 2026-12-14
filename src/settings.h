@@ -50,7 +50,7 @@
 // timezone Europe/Zurich as per https://github.com/nayarsystems/posix_tz_db/blob/master/zones.csv
 #define TIMEZONE "CET-1CEST,M3.5.0,M10.5.0/3"
 
-#define UPDATE_INTERVAL_MINUTES 20
+#define UPDATE_INTERVAL_MINUTES 20 // default, can be changed on the settings screen (20, 30 or 60)
 
 // uncomment to get "08/23/2022 02:55:02 pm" instead of "23.08.2022 14:55:02"
 // #define DATE_TIME_FORMAT_US
