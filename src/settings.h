@@ -156,7 +156,7 @@ const uint8_t forecastHoursUtc[] = {0, 3, 6, 9, 12, 15, 18, 21};
 #define CHART_OFFSET_X -6
 
 #define APP_NAME "ESP32 Weather Station Touch"
-#define VERSION "1.2.1"
+#define VERSION "1.2.2"
 // shown on the "about" screen, the URL also as a QR code
 #define AUTHOR_NAME "Andrzej Jaroszuk"
 #define PROJECT_URL "https://github.com/andrew-jar/esp32-color-kit-grande"
