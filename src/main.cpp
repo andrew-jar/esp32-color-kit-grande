@@ -1408,6 +1408,12 @@ void repaint() {
   }
 
   updateData(true);
+  if (currentWeather.observationTime == 0 || forecasts[0].observationTime == 0) {
+    // a request failed and there is no older data to show: try again instead of drawing zeros
+    drawProgress("Błąd pobierania, ponawiam...", 70);
+    delay(5000);
+    return;
+  }
   // the history is kept in °C whatever the displayed units are
   recordHistory(IS_METRIC ? currentWeather.temp : (currentWeather.temp - 32) / 1.8f, currentWeather.pressure);
 
