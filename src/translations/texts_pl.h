@@ -32,15 +32,19 @@ const String CLOCK_HINT = "Dotknij, aby wrócić";
 
 const String SETTINGS_TITLE = "Ustawienia";
 const String SETTINGS_BRIGHTNESS = "Jasność";
-const String SETTINGS_NIGHT_MODE = "Tryb nocny";
-const String SETTINGS_NIGHT_FROM = "Noc od";
-const String SETTINGS_NIGHT_TO = "Noc do";
+const String SETTINGS_NIGHT_MODE = "Przyciemnianie";
+const String SETTINGS_NIGHT_FROM = "Przyciemnij od";
+const String SETTINGS_NIGHT_TO = "Przyciemnij do";
+const String SETTINGS_CLOCK_MODE = "Zegar nocny";
+const String SETTINGS_CLOCK_FROM = "Zegar od";
+const String SETTINGS_CLOCK_TO = "Zegar do";
 const String SETTINGS_UNITS = "Jednostki";
 const String SETTINGS_UNITS_METRIC = "°C, m/s";
 const String SETTINGS_UNITS_IMPERIAL = "°F, mph";
 const String SETTINGS_INTERVAL = "Aktualizacja";
 const String SETTINGS_CALIBRATION = "Kalibracja dotyku";
 const String SETTINGS_WIFI = "Wi-Fi i klucz API";
+const String SETTINGS_HELP = "Gesty / Pomoc";
 const String SETTINGS_ON = "Wł.";
 const String SETTINGS_OFF = "Wył.";
 const String SETTINGS_RUN = "Uruchom";
@@ -50,4 +54,40 @@ const String CALIBRATION_QUESTION = "Skalibrować dotyk?";
 const String CALIBRATION_INFO = "Dotkniesz czterech rogów";
 const String CALIBRATION_YES = "Tak";
 const String CALIBRATION_NO = "Anuluj";
-const String BOOT_HINT = "Puść: Wi-Fi | trzymaj 5 s: kalibracja";
+const String BOOT_HINT_PORTAL = "Puść = portal Wi-Fi";
+const String BOOT_HINT_KEEP = "trzymaj dalej = kalibracja";
+const String BOOT_HINT_CALIBRATION = "Puść = kalibracja dotyku";
+const String HOLD_HINT = "Trzymaj dalej: portal Wi-Fi";
+const String START_HINT_TOUCH = "Przytrzymaj BOOT 2 s lub ekran 5 s";
+const String START_HINT_BOOT = "Przytrzymaj BOOT 2 s";
+const String START_HINT_SETTINGS = "aby wejść do ustawień";
+const String HELP_TITLE = "Gesty / Pomoc";
+const String HELP_TEXT[] = {
+  "Ekran główny", "",
+  "Zegar, lewa strona", "kalendarz",
+  "Zegar, prawa strona", "zegar analogowy",
+  "Ikona pogody", "jakość powietrza",
+  "Temperatura i wiatr", "wykresy",
+  "Prognoza 4 dni", "odśwież pogodę",
+  "Słońce / księżyc", "ustawienia",
+  "Wykresy i kalendarz", "",
+  "Wykres, góra / dół", "drugi wykres / powrót",
+  "Kalendarz, góra / dół", "miesiąc",
+  "Kalendarz, środek", "powrót",
+  "Przytrzymanie", "",
+  "Ekran, 5 s", "portal Wi-Fi",
+  "BOOT, 2 s", "portal Wi-Fi",
+  "BOOT, 5 s", "kalibracja dotyku"
+};
+const uint8_t HELP_ITEM_COUNT = sizeof(HELP_TEXT) / sizeof(HELP_TEXT[0]) / 2;
+
+const String AIR_TITLE = "Jakość powietrza";
+const String AIR_NO_DATA = "Brak danych";
+const String AIR_LEVEL_NAMES[] = {"Bardzo dobra", "Dobra", "Umiarkowana", "Dostateczna", "Zła", "Bardzo zła"};
+const String AIR_VENTILATION = "Wietrzenie";
+const String AIR_WALK = "Spacer";
+const String AIR_YES = "tak";
+const String AIR_SHORT = "krótko";
+const String AIR_NO = "nie";
+const String AIR_LIMIT = "ogranicz";
+const String AIR_SOURCE = "Dane: OpenWeatherMap, skala GIOŚ";

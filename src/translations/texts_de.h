@@ -33,15 +33,19 @@ const String CLOCK_HINT = "Tippen zum Zurückkehren";
 
 const String SETTINGS_TITLE = "Einstellungen";
 const String SETTINGS_BRIGHTNESS = "Helligkeit";
-const String SETTINGS_NIGHT_MODE = "Nachtmodus";
-const String SETTINGS_NIGHT_FROM = "Nacht ab";
-const String SETTINGS_NIGHT_TO = "Nacht bis";
+const String SETTINGS_NIGHT_MODE = "Abdunkeln";
+const String SETTINGS_NIGHT_FROM = "Abdunkeln ab";
+const String SETTINGS_NIGHT_TO = "Abdunkeln bis";
+const String SETTINGS_CLOCK_MODE = "Nachtuhr";
+const String SETTINGS_CLOCK_FROM = "Nachtuhr ab";
+const String SETTINGS_CLOCK_TO = "Nachtuhr bis";
 const String SETTINGS_UNITS = "Einheiten";
 const String SETTINGS_UNITS_METRIC = "°C, m/s";
 const String SETTINGS_UNITS_IMPERIAL = "°F, mph";
 const String SETTINGS_INTERVAL = "Aktualisierung";
 const String SETTINGS_CALIBRATION = "Touch-Kalibrierung";
 const String SETTINGS_WIFI = "WLAN und API-Schlüssel";
+const String SETTINGS_HELP = "Gesten / Hilfe";
 const String SETTINGS_ON = "An";
 const String SETTINGS_OFF = "Aus";
 const String SETTINGS_RUN = "Starten";
@@ -51,4 +55,40 @@ const String CALIBRATION_QUESTION = "Touch kalibrieren?";
 const String CALIBRATION_INFO = "Vier Ecken berühren";
 const String CALIBRATION_YES = "Ja";
 const String CALIBRATION_NO = "Abbrechen";
-const String BOOT_HINT = "Loslassen: WLAN | 5 s halten: Kalibrierung";
+const String BOOT_HINT_PORTAL = "Loslassen = WLAN-Portal";
+const String BOOT_HINT_KEEP = "weiter halten = Kalibrierung";
+const String BOOT_HINT_CALIBRATION = "Loslassen = Touch-Kalibrierung";
+const String HOLD_HINT = "Weiter halten: WLAN-Portal";
+const String START_HINT_TOUCH = "BOOT 2 s oder Display 5 s halten";
+const String START_HINT_BOOT = "BOOT 2 s halten";
+const String START_HINT_SETTINGS = "für die Einstellungen";
+const String HELP_TITLE = "Gesten / Hilfe";
+const String HELP_TEXT[] = {
+  "Hauptbildschirm", "",
+  "Uhr, linke Seite", "Kalender",
+  "Uhr, rechte Seite", "Analoguhr",
+  "Wettersymbol", "Luftqualität",
+  "Temperatur, Wind", "Diagramme",
+  "4-Tage-Vorhersage", "Wetter laden",
+  "Sonne / Mond", "Einstellungen",
+  "Diagramme und Kalender", "",
+  "Diagramm, oben / unten", "anderes / zurück",
+  "Kalender, oben / unten", "Monat",
+  "Kalender, Mitte", "zurück",
+  "Halten", "",
+  "Display, 5 s", "WLAN-Portal",
+  "BOOT, 2 s", "WLAN-Portal",
+  "BOOT, 5 s", "Touch-Kalibrierung"
+};
+const uint8_t HELP_ITEM_COUNT = sizeof(HELP_TEXT) / sizeof(HELP_TEXT[0]) / 2;
+
+const String AIR_TITLE = "Luftqualität";
+const String AIR_NO_DATA = "Keine Daten";
+const String AIR_LEVEL_NAMES[] = {"Sehr gut", "Gut", "Mäßig", "Ausreichend", "Schlecht", "Sehr schlecht"};
+const String AIR_VENTILATION = "Lüften";
+const String AIR_WALK = "Spaziergang";
+const String AIR_YES = "ja";
+const String AIR_SHORT = "kurz";
+const String AIR_NO = "nein";
+const String AIR_LIMIT = "einschränken";
+const String AIR_SOURCE = "Daten: OpenWeatherMap, polnische GIOS-Skala";

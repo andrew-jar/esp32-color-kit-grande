@@ -10,6 +10,9 @@ struct AppSettings {
   bool nightMode = false;  // dims the display between nightFrom and nightTo (local hours)
   uint8_t nightFrom = 22;
   uint8_t nightTo = 6;
+  bool nightClock = false; // between clockFrom and clockTo the main screen is replaced by a dark digital clock
+  uint8_t clockFrom = 23;
+  uint8_t clockTo = 6;
   bool metric = true;
   uint8_t updateMinutes = UPDATE_INTERVAL_MINUTES;
 };
@@ -27,6 +30,9 @@ void loadAppSettings() {
   appSettings.nightMode = prefs.getBool("night", appSettings.nightMode);
   appSettings.nightFrom = prefs.getUChar("nightFrom", appSettings.nightFrom) % 24;
   appSettings.nightTo = prefs.getUChar("nightTo", appSettings.nightTo) % 24;
+  appSettings.nightClock = prefs.getBool("clock", appSettings.nightClock);
+  appSettings.clockFrom = prefs.getUChar("clockFrom", appSettings.clockFrom) % 24;
+  appSettings.clockTo = prefs.getUChar("clockTo", appSettings.clockTo) % 24;
   appSettings.metric = prefs.getBool("metric", IS_METRIC);
   uint8_t interval = prefs.getUChar("interval", appSettings.updateMinutes);
   for (uint8_t i = 0; i < UPDATE_INTERVAL_COUNT; i++) {
@@ -43,6 +49,9 @@ void saveAppSettings() {
   prefs.putBool("night", appSettings.nightMode);
   prefs.putUChar("nightFrom", appSettings.nightFrom);
   prefs.putUChar("nightTo", appSettings.nightTo);
+  prefs.putBool("clock", appSettings.nightClock);
+  prefs.putUChar("clockFrom", appSettings.clockFrom);
+  prefs.putUChar("clockTo", appSettings.clockTo);
   prefs.putBool("metric", appSettings.metric);
   prefs.putUChar("interval", appSettings.updateMinutes);
   prefs.end();

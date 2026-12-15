@@ -32,15 +32,19 @@ const String CLOCK_HINT = "Touch to go back";
 
 const String SETTINGS_TITLE = "Settings";
 const String SETTINGS_BRIGHTNESS = "Brightness";
-const String SETTINGS_NIGHT_MODE = "Night mode";
-const String SETTINGS_NIGHT_FROM = "Night from";
-const String SETTINGS_NIGHT_TO = "Night to";
+const String SETTINGS_NIGHT_MODE = "Dimming";
+const String SETTINGS_NIGHT_FROM = "Dim from";
+const String SETTINGS_NIGHT_TO = "Dim to";
+const String SETTINGS_CLOCK_MODE = "Night clock";
+const String SETTINGS_CLOCK_FROM = "Clock from";
+const String SETTINGS_CLOCK_TO = "Clock to";
 const String SETTINGS_UNITS = "Units";
 const String SETTINGS_UNITS_METRIC = "°C, m/s";
 const String SETTINGS_UNITS_IMPERIAL = "°F, mph";
 const String SETTINGS_INTERVAL = "Update";
 const String SETTINGS_CALIBRATION = "Touch calibration";
 const String SETTINGS_WIFI = "Wi-Fi and API key";
+const String SETTINGS_HELP = "Gestures / Help";
 const String SETTINGS_ON = "On";
 const String SETTINGS_OFF = "Off";
 const String SETTINGS_RUN = "Run";
@@ -50,4 +54,40 @@ const String CALIBRATION_QUESTION = "Calibrate touch?";
 const String CALIBRATION_INFO = "You will touch four corners";
 const String CALIBRATION_YES = "Yes";
 const String CALIBRATION_NO = "Cancel";
-const String BOOT_HINT = "Release: Wi-Fi | hold 5 s: calibration";
+const String BOOT_HINT_PORTAL = "Release = Wi-Fi portal";
+const String BOOT_HINT_KEEP = "keep holding = calibration";
+const String BOOT_HINT_CALIBRATION = "Release = touch calibration";
+const String HOLD_HINT = "Keep holding: Wi-Fi portal";
+const String START_HINT_TOUCH = "Hold BOOT 2 s or the screen 5 s";
+const String START_HINT_BOOT = "Hold BOOT 2 s";
+const String START_HINT_SETTINGS = "to open the settings";
+const String HELP_TITLE = "Gestures / Help";
+const String HELP_TEXT[] = {
+  "Main screen", "",
+  "Clock, left side", "calendar",
+  "Clock, right side", "analog clock",
+  "Weather icon", "air quality",
+  "Temperature, wind", "charts",
+  "4 day forecast", "refresh weather",
+  "Sun / moon", "settings",
+  "Charts and calendar", "",
+  "Chart, top / bottom", "other chart / back",
+  "Calendar, top / bottom", "month",
+  "Calendar, middle", "back",
+  "Hold", "",
+  "Screen, 5 s", "Wi-Fi portal",
+  "BOOT, 2 s", "Wi-Fi portal",
+  "BOOT, 5 s", "touch calibration"
+};
+const uint8_t HELP_ITEM_COUNT = sizeof(HELP_TEXT) / sizeof(HELP_TEXT[0]) / 2;
+
+const String AIR_TITLE = "Air quality";
+const String AIR_NO_DATA = "No data";
+const String AIR_LEVEL_NAMES[] = {"Very good", "Good", "Moderate", "Sufficient", "Bad", "Very bad"};
+const String AIR_VENTILATION = "Ventilating";
+const String AIR_WALK = "Walk";
+const String AIR_YES = "yes";
+const String AIR_SHORT = "briefly";
+const String AIR_NO = "no";
+const String AIR_LIMIT = "limit";
+const String AIR_SOURCE = "Data: OpenWeatherMap, Polish GIOS scale";
