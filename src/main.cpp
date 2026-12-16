@@ -56,6 +56,12 @@ int calendarMonthOffset = 0;
 // settings screen: height of a row and the first row shown (the list scrolls when it does not fit)
 const int16_t SETTINGS_ROW_HEIGHT = 46;
 int settingsScroll = 0;
+// scrolling lists (settings, help): a wide strip at the right edge is the scroll bar, touching or dragging it scrolls;
+// nothing else scrolls, so a row is never changed by accident. The content ends left of the strip.
+const int16_t SCROLL_STRIP_X = 286;
+const int16_t SCROLL_CONTENT_RIGHT = 278;
+// help screen: first item shown
+int helpScroll = 0;
 // night clock: a touch shows the normal screens for this long, the clock returns when nothing is touched
 const unsigned long NIGHT_CLOCK_WAKE_MS = 30000;
 unsigned long nightClockWakeUntil = 0;
@@ -116,7 +122,7 @@ void drawNightClockScreen();
 void updateNightClock();
 void quietUpdate();
 bool nightClockActive();
-void scrollSettings(int rowsToScroll);
+void handleHelpDrag(uint16_t x, uint16_t y);
 void drawCalibrationConfirmScreen();
 void handleSettingsTap(uint16_t x, uint16_t y);
 void handleSettingsDrag(uint16_t x, uint16_t y);
@@ -348,10 +354,10 @@ void applyBacklight() {
 // half = main screen. History chart: upper half = forecast chart, lower half = main screen. Calendar: upper third =
 // previous month, middle third = main screen, lower third = next month. Analog clock: back to the main screen. Settings:
 // the left button at the bottom goes back to the main screen, the right one opens the about screen, which goes back to
-// the settings. Settings: a swipe up or down scrolls the list when it does not fit; the last row opens the help screen,
-// which goes back to the settings. A long hold (TOUCH_SETTINGS_HOLD_MS) opens the configuration portal.
+// the settings. Settings and help: the strip at the right edge scrolls the list when it does not fit; the last row of the
+// settings opens the help screen, which goes back to the settings. A long hold (TOUCH_SETTINGS_HOLD_MS) opens the
+// configuration portal.
 void checkTouch() {
-  const int SWIPE_MIN_PIXELS = 40;
   const unsigned long MIN_TAP_MS = 40;       // shorter touches are noise
   const unsigned long RELEASE_DEBOUNCE_MS = 100; // the controller may drop out briefly during a press
   // a resistive screen often loses a held finger for a moment: during a hold such gaps don't count as a release
@@ -361,7 +367,6 @@ void checkTouch() {
   static unsigned long lastTouchSeen = 0;
   static uint16_t lastTouchX = 0;
   static uint16_t lastTouchY = 0;
-  static uint16_t startTouchY = 0;
   static bool hintShown = false;
 
   uint16_t x, y;
@@ -376,17 +381,16 @@ void checkTouch() {
     nightClockWakeUntil = now + NIGHT_CLOCK_WAKE_MS;
     lastTouchX = x;
     lastTouchY = y;
-    if (touchStart == 0) {
-      touchStart = now;
-      startTouchY = y;
-    }
+    if (touchStart == 0) touchStart = now;
     unsigned long held = now - touchStart;
     if (currentScreen == SCREEN_SETTINGS) handleSettingsDrag(x, y);
+    if (currentScreen == SCREEN_HELP) handleHelpDrag(x, y);
     if (held >= TOUCH_SETTINGS_HOLD_MS) {
       touchStart = 0;
       hintShown = false;
       openConfigPortal();
-    } else if (held > TOUCH_TAP_MAX_MS && !hintShown && lastUpdateMillis != 0 && currentScreen != SCREEN_SETTINGS) {
+    } else if (held > TOUCH_TAP_MAX_MS && !hintShown && lastUpdateMillis != 0 && currentScreen != SCREEN_SETTINGS &&
+               currentScreen != SCREEN_HELP) {
       // too long for a tap: tell that holding opens the settings
       hintShown = true;
       ofr.setFontSize(16);
@@ -416,12 +420,6 @@ void checkTouch() {
     else drawMainScreen();
     return;
   }
-  if (currentScreen == SCREEN_SETTINGS && abs((int)lastTouchY - (int)startTouchY) >= SWIPE_MIN_PIXELS) {
-    // a finger moving up scrolls the list down
-    int rowsMoved = ((int)startTouchY - (int)lastTouchY) / SETTINGS_ROW_HEIGHT;
-    scrollSettings(rowsMoved != 0 ? rowsMoved : (startTouchY > lastTouchY ? 1 : -1));
-    return;
-  }
   if (currentScreen == SCREEN_NIGHT_CLOCK) {
     // any tap wakes the display up: the normal screens are shown until nightClockWakeUntil
     if (held >= MIN_TAP_MS) {
@@ -439,9 +437,12 @@ void checkTouch() {
   } else if (currentScreen == SCREEN_HISTORY) {
     if (upperHalf) drawForecastScreen();
     else drawMainScreen();
-  } else if (currentScreen == SCREEN_ABOUT || currentScreen == SCREEN_HELP) {
-    // back to the settings, the screen they are opened from
+  } else if (currentScreen == SCREEN_ABOUT) {
+    // back to the settings, the screen it is opened from
     drawSettingsScreen();
+  } else if (currentScreen == SCREEN_HELP) {
+    // the scroll strip never goes back
+    if (lastTouchX < SCROLL_STRIP_X) drawSettingsScreen();
   } else if (currentScreen == SCREEN_SETTINGS) {
     handleSettingsTap(lastTouchX, lastTouchY);
   } else if (currentScreen == SCREEN_CONFIRM_CALIBRATION) {
@@ -969,11 +970,21 @@ void drawAirBar(int16_t y, float value, const float *limits) {
   for (uint8_t level = 0; level < AIR_LEVEL_COUNT; level++) {
     float upper = level < AIR_LEVEL_COUNT - 1 ? limits[level] : maxValue;
     int16_t segmentEnd = barX + lroundf(barWidth * upper / maxValue);
-    tft.fillRect(segmentStart, y, segmentEnd - segmentStart, 10, airLevelColor(level));
+    tft.fillRect(segmentStart, y, segmentEnd - segmentStart, 8, airLevelColor(level));
     segmentStart = segmentEnd;
   }
   int16_t markerX = barX + lroundf(barWidth * min(value, maxValue) / maxValue);
-  tft.fillRect(markerX - 2, y - 5, 4, 20, TFT_WHITE);
+  tft.fillRect(markerX - 2, y - 4, 4, 16, TFT_WHITE);
+}
+
+// A pollutant: name and value (in the colour of its level) above its bar
+void drawAirRow(int16_t y, const char *name, float value, const float *limits) {
+  char text[24];
+  ofr.setFontSize(16);
+  ofr.drawString(name, 10, y, TFT_WHITE, TFT_BLACK);
+  snprintf(text, sizeof(text), "%.0f µg/m³", value);
+  ofr.rdrawString(text, 310, y, airLevelColor(airLevel(value, limits)), TFT_BLACK);
+  drawAirBar(y + 26, value, limits);
 }
 
 void drawAirScreen() {
@@ -991,41 +1002,35 @@ void drawAirScreen() {
 
   uint8_t level = airOverallLevel(airQuality);
   uint16_t color = airLevelColor(level);
-  tft.fillRoundRect(10, 46, 300, 56, 10, color);
-  ofr.setFontSize(30);
-  ofr.cdrawString(AIR_LEVEL_NAMES[level].c_str(), centerWidth, 58, level >= 4 ? TFT_WHITE : TFT_BLACK, color);
+  tft.fillRoundRect(10, 44, 300, 52, 10, color);
+  ofr.setFontSize(28);
+  ofr.cdrawString(AIR_LEVEL_NAMES[level].c_str(), centerWidth, 54, level >= 4 ? TFT_WHITE : TFT_BLACK, color);
 
-  char text[48];
-  ofr.setFontSize(18);
-  ofr.drawString("PM2.5", 10, 116, TFT_WHITE, TFT_BLACK);
-  snprintf(text, sizeof(text), "%.0f µg/m³", airQuality.pm25);
-  ofr.rdrawString(text, 310, 116, airLevelColor(airLevel(airQuality.pm25, AIR_PM25_LIMITS)), TFT_BLACK);
-  drawAirBar(148, airQuality.pm25, AIR_PM25_LIMITS);
-  ofr.drawString("PM10", 10, 172, TFT_WHITE, TFT_BLACK);
-  snprintf(text, sizeof(text), "%.0f µg/m³", airQuality.pm10);
-  ofr.rdrawString(text, 310, 172, airLevelColor(airLevel(airQuality.pm10, AIR_PM10_LIMITS)), TFT_BLACK);
-  drawAirBar(204, airQuality.pm10, AIR_PM10_LIMITS);
-
-  ofr.setFontSize(14);
-  snprintf(text, sizeof(text), "AQI OpenWeatherMap: %d / 5", airQuality.aqi);
-  ofr.cdrawString(text, centerWidth, 234, TFT_LIGHTGREY, TFT_BLACK);
-  snprintf(text, sizeof(text), "NO2 %.0f   O3 %.0f   SO2 %.0f  µg/m³", airQuality.no2, airQuality.o3, airQuality.so2);
-  ofr.cdrawString(text, centerWidth, 254, TFT_LIGHTGREY, TFT_BLACK);
+  const int16_t rowPitch = 44;
+  int16_t y = 110;
+  drawAirRow(y, "PM2.5", airQuality.pm25, AIR_PM25_LIMITS);
+  drawAirRow(y += rowPitch, "PM10", airQuality.pm10, AIR_PM10_LIMITS);
+  drawAirRow(y += rowPitch, "NO2", airQuality.no2, AIR_NO2_LIMITS);
+  drawAirRow(y += rowPitch, "O3", airQuality.o3, AIR_O3_LIMITS);
+  drawAirRow(y += rowPitch, "SO2", airQuality.so2, AIR_SO2_LIMITS);
 
   // advice: ventilating and a walk
-  tft.drawFastHLine(10, 286, 300, 0x4228);
+  tft.drawFastHLine(10, 338, 300, 0x4228);
   const uint16_t green = airLevelColor(0), yellow = airLevelColor(2), red = airLevelColor(4);
   const String &ventilation = level <= 1 ? AIR_YES : level == 2 ? AIR_SHORT : AIR_NO;
   uint16_t ventilationColor = level <= 1 ? green : level == 2 ? yellow : red;
   const String &walk = level <= 2 ? AIR_YES : level == 3 ? AIR_SHORT : AIR_LIMIT;
   uint16_t walkColor = level <= 2 ? green : level == 3 ? yellow : red;
-  ofr.setFontSize(26);
-  ofr.drawString(AIR_VENTILATION.c_str(), 10, 304, TFT_WHITE, TFT_BLACK);
-  ofr.rdrawString(ventilation.c_str(), 310, 304, ventilationColor, TFT_BLACK);
-  ofr.drawString(AIR_WALK.c_str(), 10, 352, TFT_WHITE, TFT_BLACK);
-  ofr.rdrawString(walk.c_str(), 310, 352, walkColor, TFT_BLACK);
+  ofr.setFontSize(20);
+  ofr.drawString(AIR_VENTILATION.c_str(), 10, 350, TFT_WHITE, TFT_BLACK);
+  ofr.rdrawString(ventilation.c_str(), 310, 350, ventilationColor, TFT_BLACK);
+  ofr.drawString(AIR_WALK.c_str(), 10, 382, TFT_WHITE, TFT_BLACK);
+  ofr.rdrawString(walk.c_str(), 310, 382, walkColor, TFT_BLACK);
 
+  char text[48];
   ofr.setFontSize(12);
+  snprintf(text, sizeof(text), "AQI OpenWeatherMap: %d / 5", airQuality.aqi);
+  ofr.cdrawString(text, centerWidth, 414, TFT_LIGHTGREY, TFT_BLACK);
   ofr.cdrawString(AIR_SOURCE.c_str(), centerWidth, 432, TFT_DARKGREY, TFT_BLACK);
 }
 
@@ -1040,10 +1045,10 @@ const uint8_t SETTINGS_MAX_ROWS = 12;
 const int16_t SETTINGS_FOOTER_Y = 425;
 const uint8_t SETTINGS_VISIBLE_ROWS = (SETTINGS_FOOTER_Y - SETTINGS_ROW_TOP) / SETTINGS_ROW_HEIGHT;
 // the brightness bar: five segments, also a slider (touch and slide along it)
-const int16_t BAR_SEGMENT_WIDTH = 38;
+const int16_t BAR_SEGMENT_WIDTH = 32;
 const int16_t BAR_SEGMENT_GAP = 4;
 const int16_t BAR_WIDTH = 5 * BAR_SEGMENT_WIDTH + 4 * BAR_SEGMENT_GAP;
-const int16_t BAR_X = 308 - BAR_WIDTH;
+const int16_t BAR_X = SCROLL_CONTENT_RIGHT - BAR_WIDTH;
 
 // the rows that are shown: the brightness ones need a backlight pin, the calibration only exists for resistive touch
 uint8_t settingsRows(SettingsRow *rows) {
@@ -1074,11 +1079,21 @@ uint8_t settingsMaxScroll(uint8_t count) {
   return count > SETTINGS_VISIBLE_ROWS ? count - SETTINGS_VISIBLE_ROWS : 0;
 }
 
-void scrollSettings(int rowsToScroll) {
-  SettingsRow rows[SETTINGS_MAX_ROWS];
-  int maxScroll = settingsMaxScroll(settingsRows(rows));
-  settingsScroll = constrain(settingsScroll + rowsToScroll, 0, maxScroll);
-  drawSettingsScreen();
+// The scroll bar: a wide track along the right edge with a thumb at the position of the list
+void drawScrollBar(int16_t top, int16_t height, int scroll, int maxScroll) {
+  if (maxScroll <= 0) return;
+  const int16_t barX = SCROLL_STRIP_X + 4;
+  const int16_t barWidth = tft.width() - barX - 4;
+  int16_t thumbHeight = max(36, height / (maxScroll + 1));
+  int16_t thumbY = top + (height - thumbHeight) * scroll / maxScroll;
+  tft.fillRoundRect(barX, top, barWidth, height, 6, 0x2104);
+  tft.fillRoundRect(barX, thumbY, barWidth, thumbHeight, 6, TFT_LIGHTGREY);
+}
+
+// The list position for a finger at y on the scroll bar
+int scrollFromTouch(uint16_t y, int16_t top, int16_t height, int maxScroll) {
+  int position = constrain((int)y - top, 0, height - 1);
+  return constrain(position * (maxScroll + 1) / height, 0, maxScroll);
 }
 
 // the brightness is always the first row (it only exists with a backlight pin)
@@ -1167,18 +1182,11 @@ void drawSettingsScreen() {
     if (rows[i] == ROW_BRIGHTNESS) {
       drawBrightnessBar();
     } else {
-      ofr.rdrawString(value.c_str(), 308, y + 12, valueColor, TFT_BLACK);
+      ofr.rdrawString(value.c_str(), SCROLL_CONTENT_RIGHT, y + 12, valueColor, TFT_BLACK);
     }
   }
 
-  // scroll bar at the right edge when the list does not fit
-  if (count > SETTINGS_VISIBLE_ROWS) {
-    int16_t trackHeight = SETTINGS_VISIBLE_ROWS * SETTINGS_ROW_HEIGHT - 4;
-    int16_t thumbHeight = trackHeight * SETTINGS_VISIBLE_ROWS / count;
-    int16_t thumbY = SETTINGS_ROW_TOP + 2 + (trackHeight - thumbHeight) * settingsScroll / settingsMaxScroll(count);
-    tft.fillRect(316, SETTINGS_ROW_TOP + 2, 3, trackHeight, 0x2104);
-    tft.fillRect(316, thumbY, 3, thumbHeight, TFT_DARKGREY);
-  }
+  drawScrollBar(SETTINGS_ROW_TOP, SETTINGS_VISIBLE_ROWS * SETTINGS_ROW_HEIGHT, settingsScroll, settingsMaxScroll(count));
 
   // two buttons: back to the main screen and the about screen
   ofr.setFontSize(20);
@@ -1204,7 +1212,8 @@ void leaveSettings() {
 // touch is on the brightness row. The bar is drawn again only when the level changes.
 bool setBrightnessFromTouch(uint16_t x, uint16_t y) {
 #ifdef TFT_BL
-  if (y < SETTINGS_ROW_TOP || y >= SETTINGS_ROW_TOP + SETTINGS_ROW_HEIGHT || settingsScroll != 0) return false;
+  if (y < SETTINGS_ROW_TOP || y >= SETTINGS_ROW_TOP + SETTINGS_ROW_HEIGHT || settingsScroll != 0 ||
+      x >= SCROLL_STRIP_X) return false;
   // a little room around the bar so that its ends are easy to hit; the label on the left does nothing
   const int16_t margin = 10;
   if (x < BAR_X - margin) return true;
@@ -1221,8 +1230,19 @@ bool setBrightnessFromTouch(uint16_t x, uint16_t y) {
 #endif
 }
 
-// called while the screen is touched on the settings screen: only the brightness slider reacts to a moving finger
+// called while the screen is touched on the settings screen: the brightness slider and the scroll strip react to a
+// moving finger
 void handleSettingsDrag(uint16_t x, uint16_t y) {
+  if (x >= SCROLL_STRIP_X && y >= SETTINGS_ROW_TOP && y < SETTINGS_FOOTER_Y) {
+    SettingsRow rows[SETTINGS_MAX_ROWS];
+    int maxScroll = settingsMaxScroll(settingsRows(rows));
+    int scroll = scrollFromTouch(y, SETTINGS_ROW_TOP, SETTINGS_VISIBLE_ROWS * SETTINGS_ROW_HEIGHT, maxScroll);
+    if (maxScroll > 0 && scroll != settingsScroll) {
+      settingsScroll = scroll;
+      drawSettingsScreen();
+    }
+    return;
+  }
   setBrightnessFromTouch(x, y);
 }
 
@@ -1237,7 +1257,8 @@ void handleSettingsTap(uint16_t x, uint16_t y) {
     }
     return;
   }
-  if (y < SETTINGS_ROW_TOP) return;
+  // the scroll strip only scrolls
+  if (y < SETTINGS_ROW_TOP || x >= SCROLL_STRIP_X) return;
   SettingsRow rows[SETTINGS_MAX_ROWS];
   uint8_t count = settingsRows(rows);
   uint8_t index = (y - SETTINGS_ROW_TOP) / SETTINGS_ROW_HEIGHT + settingsScroll;
@@ -1289,6 +1310,7 @@ void handleSettingsTap(uint16_t x, uint16_t y) {
       return;
     case ROW_HELP:
       saveAppSettings();
+      helpScroll = 0;
       drawHelpScreen();
       return;
   }
@@ -1297,32 +1319,71 @@ void handleSettingsTap(uint16_t x, uint16_t y) {
   drawSettingsScreen();
 }
 
-// Gestures in groups: HELP_TEXT holds pairs; a pair with an empty second text is a group heading, otherwise the first
-// text is where to touch (left) and the second what happens (right)
+// Gestures and symbols in groups: HELP_TEXT holds pairs; a pair with an empty second text is a group heading, otherwise
+// the first text is where to touch / the symbol (left) and the second what happens / what it means (right). The list
+// scrolls with the strip at the right edge when it does not fit.
+const int16_t HELP_TOP = 44;
+const int16_t HELP_BOTTOM = 440;
+
+bool helpItemIsHeading(uint8_t i) {
+  return HELP_TEXT[2 * i + 1].length() == 0;
+}
+
+// height of an item; a heading has some space above it unless it is the first one shown
+int16_t helpItemHeight(uint8_t i, uint8_t first) {
+  if (!helpItemIsHeading(i)) return 23;
+  return 28 + (i > first ? 6 : 0);
+}
+
+// the first item to show for the list to end at the bottom of the area
+int helpMaxScroll() {
+  for (uint8_t first = 0; first < HELP_ITEM_COUNT; first++) {
+    int16_t total = 0;
+    for (uint8_t i = first; i < HELP_ITEM_COUNT; i++) total += helpItemHeight(i, first);
+    if (total <= HELP_BOTTOM - HELP_TOP) return first;
+  }
+  return HELP_ITEM_COUNT - 1;
+}
+
 void drawHelpScreen() {
   currentScreen = SCREEN_HELP;
   tft.fillScreen(TFT_BLACK);
   ofr.setFontSize(24);
   ofr.cdrawString(HELP_TITLE.c_str(), centerWidth, 8, TFT_YELLOW, TFT_BLACK);
 
-  int16_t y = 44;
+  int maxScroll = helpMaxScroll();
+  helpScroll = constrain(helpScroll, 0, maxScroll);
+  int16_t y = HELP_TOP;
   ofr.setFontSize(16);
-  for (uint8_t i = 0; i < HELP_ITEM_COUNT; i++) {
+  for (uint8_t i = helpScroll; i < HELP_ITEM_COUNT; i++) {
+    if (y + helpItemHeight(i, helpScroll) > HELP_BOTTOM) break;
     const String &where = HELP_TEXT[2 * i];
     const String &what = HELP_TEXT[2 * i + 1];
-    if (what.length() == 0) {
-      if (i > 0) y += 6;
+    if (helpItemIsHeading(i)) {
+      if (i > helpScroll) y += 6;
       ofr.drawString(where.c_str(), 10, y, TFT_YELLOW, TFT_BLACK);
-      tft.drawFastHLine(10, y + 24, tft.width() - 20, 0x4228);
+      tft.drawFastHLine(10, y + 24, SCROLL_CONTENT_RIGHT - 10, 0x4228);
       y += 28;
     } else {
       ofr.drawString(where.c_str(), 10, y, TFT_WHITE, TFT_BLACK);
-      ofr.rdrawString(what.c_str(), 310, y, TFT_CYAN, TFT_BLACK);
+      ofr.rdrawString(what.c_str(), SCROLL_CONTENT_RIGHT, y, TFT_CYAN, TFT_BLACK);
       y += 23;
     }
   }
+  drawScrollBar(HELP_TOP, HELP_BOTTOM - HELP_TOP, helpScroll, maxScroll);
   ofr.setFontSize(14);
   ofr.cdrawString(ABOUT_HINT.c_str(), centerWidth, 458, TFT_DARKGREY, TFT_BLACK);
+}
+
+// called while the screen is touched on the help screen: the scroll strip follows the finger
+void handleHelpDrag(uint16_t x, uint16_t y) {
+  if (x < SCROLL_STRIP_X || y < HELP_TOP || y >= HELP_BOTTOM) return;
+  int maxScroll = helpMaxScroll();
+  int scroll = scrollFromTouch(y, HELP_TOP, HELP_BOTTOM - HELP_TOP, maxScroll);
+  if (maxScroll > 0 && scroll != helpScroll) {
+    helpScroll = scroll;
+    drawHelpScreen();
+  }
 }
 
 void drawCalibrationConfirmScreen() {

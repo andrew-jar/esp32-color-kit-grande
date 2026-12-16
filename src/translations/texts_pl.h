@@ -71,13 +71,23 @@ const String HELP_TEXT[] = {
   "Prognoza 4 dni", "odśwież pogodę",
   "Słońce / księżyc", "ustawienia",
   "Wykresy i kalendarz", "",
-  "Wykres, góra / dół", "drugi wykres / powrót",
+  "Wykres, góra", "drugi wykres",
+  "Wykres, dół", "powrót",
   "Kalendarz, góra / dół", "miesiąc",
   "Kalendarz, środek", "powrót",
+  "Ustawienia i listy", "",
+  "Wiersz ustawień", "dotknij, by zmienić",
+  "Pasek po prawej", "przewija listę",
   "Przytrzymanie", "",
   "Ekran, 5 s", "portal Wi-Fi",
   "BOOT, 2 s", "portal Wi-Fi",
-  "BOOT, 5 s", "kalibracja dotyku"
+  "BOOT, 5 s", "kalibracja dotyku",
+  "Jakość powietrza", "",
+  "PM2.5", "pył do 2,5 µm",
+  "PM10", "pył do 10 µm",
+  "NO2", "dwutlenek azotu",
+  "O3", "ozon",
+  "SO2", "dwutlenek siarki"
 };
 const uint8_t HELP_ITEM_COUNT = sizeof(HELP_TEXT) / sizeof(HELP_TEXT[0]) / 2;
 

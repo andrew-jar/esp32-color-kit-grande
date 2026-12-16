@@ -71,13 +71,23 @@ const String HELP_TEXT[] = {
   "4 day forecast", "refresh weather",
   "Sun / moon", "settings",
   "Charts and calendar", "",
-  "Chart, top / bottom", "other chart / back",
+  "Chart, top", "other chart",
+  "Chart, bottom", "back",
   "Calendar, top / bottom", "month",
   "Calendar, middle", "back",
+  "Settings and lists", "",
+  "Settings row", "touch to change",
+  "Bar on the right", "scrolls the list",
   "Hold", "",
   "Screen, 5 s", "Wi-Fi portal",
   "BOOT, 2 s", "Wi-Fi portal",
-  "BOOT, 5 s", "touch calibration"
+  "BOOT, 5 s", "touch calibration",
+  "Air quality", "",
+  "PM2.5", "dust up to 2.5 µm",
+  "PM10", "dust up to 10 µm",
+  "NO2", "nitrogen dioxide",
+  "O3", "ozone",
+  "SO2", "sulphur dioxide"
 };
 const uint8_t HELP_ITEM_COUNT = sizeof(HELP_TEXT) / sizeof(HELP_TEXT[0]) / 2;
 

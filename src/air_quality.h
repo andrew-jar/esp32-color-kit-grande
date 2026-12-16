@@ -24,6 +24,10 @@ const uint8_t AIR_LEVEL_COUNT = 6;
 // upper limits (µg/m³) of the levels 0-4, above the last one the level is 5
 const float AIR_PM25_LIMITS[AIR_LEVEL_COUNT - 1] = {13, 35, 55, 75, 110};
 const float AIR_PM10_LIMITS[AIR_LEVEL_COUNT - 1] = {20, 50, 80, 110, 150};
+// NO2, O3 and SO2 (1 hour values); the limits are not verified against the official GIOS description
+const float AIR_NO2_LIMITS[AIR_LEVEL_COUNT - 1] = {40, 90, 120, 230, 340};
+const float AIR_O3_LIMITS[AIR_LEVEL_COUNT - 1] = {70, 120, 150, 180, 240};
+const float AIR_SO2_LIMITS[AIR_LEVEL_COUNT - 1] = {100, 200, 350, 500, 750};
 
 uint8_t airLevel(float value, const float *limits) {
   uint8_t level = 0;
@@ -31,9 +35,12 @@ uint8_t airLevel(float value, const float *limits) {
   return level;
 }
 
-// the worse of the two particulate levels
+// the worst level of all the pollutants
 uint8_t airOverallLevel(const AirQualityData &data) {
-  return max(airLevel(data.pm25, AIR_PM25_LIMITS), airLevel(data.pm10, AIR_PM10_LIMITS));
+  uint8_t level = max(airLevel(data.pm25, AIR_PM25_LIMITS), airLevel(data.pm10, AIR_PM10_LIMITS));
+  level = max(level, airLevel(data.no2, AIR_NO2_LIMITS));
+  level = max(level, airLevel(data.o3, AIR_O3_LIMITS));
+  return max(level, airLevel(data.so2, AIR_SO2_LIMITS));
 }
 
 class AirQualityListener : public JsonListener {

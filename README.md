@@ -57,10 +57,10 @@ gdy chcesz zmienić dane:
   - **Wi‑Fi i klucz API** – otwiera portal konfiguracyjny,
   - **Gesty / Pomoc** – ostatni wiersz, lista gestów dotykowych na ekranie urządzenia.
   
-  Gdy lista się nie mieści (np. przy włączonych godzinach), przewija się ją przesunięciem palca w górę lub w dół (przy prawej krawędzi widać pasek przewijania). Na dole dwa przyciski: „Wstecz” wraca na ekran główny, a „O programie” otwiera informacje o programie.
+  Gdy lista się nie mieści (np. przy włączonych godzinach), przewija się ją **szerokim paskiem przy prawej krawędzi**: dotknij go albo przeciągnij po nim palcem (jasny suwak pokazuje miejsce na liście). Dzięki temu przewijanie nie zmienia przypadkiem żadnego ustawienia. Na dole dwa przyciski: „Wstecz” wraca na ekran główny, a „O programie” otwiera informacje o programie.
 - **Zegar nocny:** w ustawionych godzinach (domyślnie 23–6), gdy przez 30 s nikt nie dotyka ekranu, ekran główny zamienia się w duży, biały zegar cyfrowy z datą na czarnym tle, bez pogody. Dotknięcie pokazuje zwykłe ekrany na 30 s (pierwsze dotknięcie tylko „budzi” ekran i niczego nie klika), potem zegar wraca sam, a poza zakresem godzin ekran wraca do normalnego trybu. Dane pogodowe i historia odświeżają się w tle bez ekranu startowego, więc wyświetlacz się nie rozświetla; przy błędzie zostają poprzednie dane. Przyciemnianie i zegar nocny działają niezależnie i można je łączyć.
 - **Jakość powietrza:** dotknięcie ikony pogody otwiera ekran z danymi z OpenWeatherMap Air Pollution API (ten sam klucz, lokalizacja z bieżącej pogody; dane modelowe, nie pomiar z czujnika): poziom ogólny w kolorze, **PM2.5** i **PM10** w µg/m³ z paskiem skali, indeks AQI (1–5) oraz NO2, O3 i SO2. Poziom (od „Bardzo dobra” do „Bardzo zła”) wynika z gorszego z PM2.5 i PM10 według polskiej skali GIOŚ, a na jego podstawie ekran podpowiada, czy **wietrzyć** i czy iść na **spacer**. Dotknięcie wraca na ekran główny.
-- **Gesty / Pomoc:** ekran w trzech grupach (ekran główny, wykresy i kalendarz, przytrzymanie) z listą „gdzie dotknąć → co się stanie”, dzięki któremu nie trzeba pamiętać gestów z tego opisu.
+- **Gesty / Pomoc:** przewijana lista (pasek po prawej, jak w ustawieniach) w czterech grupach: ekran główny, wykresy i kalendarz, ustawienia i listy, przytrzymanie oraz objaśnienie symboli ekranu jakości powietrza (PM2.5, PM10, NO2, O3, SO2). Dotknięcie poza paskiem wraca do ustawień. Dzięki temu nie trzeba pamiętać gestów z tego opisu.
 - Okno „O programie” pokazuje nazwę i wersję, autora (`AUTHOR_NAME`), informację o oryginale ThingPulse, **kod QR z linkiem do repozytorium** (`PROJECT_URL`) oraz dane urządzenia: adres IP, siłę sygnału Wi‑Fi, czas ostatniej aktualizacji i czas pracy. Dotknięcie w dowolnym miejscu wraca do ustawień.
 - Przycisk BOOT: przytrzymanie 2 s i puszczenie otwiera portal ustawień Wi‑Fi, a przy dotyku XPT2046 przytrzymanie **5 s** uruchamia kalibrację dotyku (ratunek, gdy dotyk przestał trafiać w przyciski). Ekran na bieżąco podpowiada, co zrobi puszczenie przycisku („Puść = portal Wi‑Fi, trzymaj dalej = kalibracja”, po 5 s „Puść = kalibracja dotyku”).
 - Kalendarz pokazuje bieżący miesiąc z podświetlonym dzisiejszym dniem (poniedziałek jako pierwszy dzień tygodnia, sobota i niedziela w tych samych kolorach co data). W wersji polskiej (`LANGUAGE_PL`) **święta państwowe są czerwone** (stałe daty i ruchome liczone od Wielkanocy, a od 2025 r. także Wigilia), a pod siatką widać **dzisiejsze imieniny** (wszystkie imiona z tabeli `namedays_pl.h` w dwóch liniach: pierwsze dwa z etykietą „Imieniny:”, reszta niżej) i nazwę święta. Dotknięcie górnej części ekranu przechodzi do poprzedniego miesiąca, dolnej do następnego, a środkowej wraca na ekran główny.
@@ -96,11 +96,13 @@ Zegar nocny (w ustawionych godzinach, po 30 s bez dotyku):
 <img height="600" alt="zegar nocny" src="docs/zegar_nocny.jpg" />
 
 #### Najnowsze zmiany (v1.2.2 → v1.5.0)
-- **1.3.0** – ekran „Gesty / Pomoc” w ustawieniach oraz przewijanie listy ustawień przesunięciem palca.
+- **1.3.0** – ekran „Gesty / Pomoc” w ustawieniach oraz przewijanie listy ustawień.
 - **1.3.1** – podpowiedzi przy przytrzymaniu BOOT: po 2 s „Puść = portal Wi‑Fi”, po 5 s „Puść = kalibracja dotyku”.
 - **1.3.2** – ekran pomocy w grupach, podpowiedzi BOOT także zaraz po starcie (można wtedy od razu uruchomić kalibrację), polskie komunikaty startowe i podpowiedź przytrzymania.
 - **1.4.0 – 1.4.2** – zegar nocny (osobne godziny, zegar cyfrowy z datą, dotknięcie na 30 s, ciche odświeżanie danych); dotychczasowy „Tryb nocny” nazywa się teraz „Przyciemnianie”; zegar jest biały.
 - **1.5.0** – ekran „Jakość powietrza” (PM2.5, PM10, AQI, rady dotyczące wietrzenia i spaceru); dotknięcie pola pogody bieżącej podzielone na ikonę (powietrze) i resztę (wykresy).
+- **1.5.1** – jakość powietrza: paski dla PM2.5, PM10, NO2, O3 i SO2, poziom ogólny z najgorszego wskaźnika, mniejsze „Wietrzenie” i „Spacer”.
+- **1.6.0** – szeroki pasek przewijania przy prawej krawędzi w ustawieniach i w pomocy (koniec przypadkowych zmian ustawień przy przewijaniu); w „Gesty / Pomoc” objaśnienie symboli jakości powietrza.
 
 ### 4) Obsługa dotyku (FT6236 i XPT2046)
 Typ dotyku wybiera się raz w pliku `src/settings.h` (to ustawienie kompilacji, nie zmienia się razem z siecią Wi‑Fi):

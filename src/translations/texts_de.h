@@ -72,13 +72,23 @@ const String HELP_TEXT[] = {
   "4-Tage-Vorhersage", "Wetter laden",
   "Sonne / Mond", "Einstellungen",
   "Diagramme und Kalender", "",
-  "Diagramm, oben / unten", "anderes / zurück",
+  "Diagramm, oben", "anderes Diagramm",
+  "Diagramm, unten", "zurück",
   "Kalender, oben / unten", "Monat",
   "Kalender, Mitte", "zurück",
+  "Einstellungen, Listen", "",
+  "Einstellungszeile", "tippen = ändern",
+  "Leiste rechts", "scrollt die Liste",
   "Halten", "",
   "Display, 5 s", "WLAN-Portal",
   "BOOT, 2 s", "WLAN-Portal",
-  "BOOT, 5 s", "Touch-Kalibrierung"
+  "BOOT, 5 s", "Touch-Kalibrierung",
+  "Luftqualität", "",
+  "PM2.5", "Staub bis 2,5 µm",
+  "PM10", "Staub bis 10 µm",
+  "NO2", "Stickstoffdioxid",
+  "O3", "Ozon",
+  "SO2", "Schwefeldioxid"
 };
 const uint8_t HELP_ITEM_COUNT = sizeof(HELP_TEXT) / sizeof(HELP_TEXT[0]) / 2;
 
