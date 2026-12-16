@@ -72,6 +72,7 @@ const int16_t ANALOG_CENTER_Y = 185;
 const int16_t ANALOG_RADIUS = 148;
 int analogLastSecond = -1;
 int analogLastMinute = -1;
+int analogLastDay = -1;
 float analogHourDegrees = 0;
 float analogMinuteDegrees = 0;
 float analogSecondDegrees = 0;
@@ -145,7 +146,6 @@ void repaint();
 void updateData(boolean updateProgressBar);
 
 
-Task clockTask(1000, TASK_FOREVER, &drawTimeAndDate);
 
 
 
@@ -176,9 +176,6 @@ void setup(void) {
   logDisplayDebugInfo(&tft);
 
   scheduler.init();
-  scheduler.addTask(clockTask);
-  clockTask.enable();
-  
 }
 
 void loop(void) {
@@ -204,6 +201,17 @@ void loop(void) {
   checkConfigButton();
   checkTouch();
   if (currentScreen == SCREEN_ANALOG) updateAnalogClock();
+
+  // the clock of the main screen follows the real second (a fixed 1 s task slowly drifts against it and repeats or
+  // skips a second about once a minute)
+  if (currentScreen == SCREEN_MAIN) {
+    static time_t lastDrawnSecond = 0;
+    time_t nowSecond = time(nullptr);
+    if (nowSecond != lastDrawnSecond) {
+      lastDrawnSecond = nowSecond;
+      drawTimeAndDate();
+    }
+  }
 
   // night clock: starts when the time is in the range and nothing was touched for a while, ends with the range
   if (currentScreen == SCREEN_NIGHT_CLOCK) {
@@ -1454,13 +1462,15 @@ void drawAnalogDate(const struct tm &date) {
   ofr.drawString(dateText.c_str(), dateX + weekdayWidth, y, TFT_WHITE, TFT_BLACK);
 }
 
-// 12, 3, 6 and 9 inside the hour marks; the hands pass over them, so updateAnalogClock() redraws them when needed
-void drawAnalogNumerals() {
+// 12, 3, 6 and 9 inside the hour marks (the bits of mask: 0 = 12, 1 = 3, 2 = 6, 3 = 9); the hands pass over them, so
+// updateAnalogClock() redraws the ones a hand has crossed
+void drawAnalogNumerals(uint8_t mask = 0x0F) {
   const char *labels[] = {"12", "3", "6", "9"};
   const int angles[] = {0, 90, 180, 270};
   const int radius = 100;
   ofr.setFontSize(24);
   for (int i = 0; i < 4; i++) {
+    if (!(mask & (1 << i))) continue;
     float radians = angles[i] * DEG_TO_RAD;
     int16_t x = centerWidth + lroundf(radius * sinf(radians));
     int16_t y = ANALOG_CENTER_Y - lroundf(radius * cosf(radians)) - 14;
@@ -1497,6 +1507,7 @@ void drawAnalogClockScreen() {
   ofr.cdrawString(CLOCK_HINT.c_str(), centerWidth, 458, TFT_DARKGREY, TFT_BLACK);
   analogLastSecond = -1;
   analogLastMinute = -1;
+  analogLastDay = -1;
   analogHandsDrawn = false;
   updateAnalogClock();
 }
@@ -1518,14 +1529,20 @@ void updateAnalogClock() {
   const uint16_t darkRed = tft.color565(200, 0, 0);
 
   bool minuteChanged = local.tm_min != analogLastMinute;
-  // a hand close to 12, 3, 6 or 9 o'clock can cut a piece out of the numeral when it is erased or drawn
-  auto nearNumeral = [](float degrees) {
-    int offset = ((int)lroundf(degrees)) % 90;
+  // a hand close to 12, 3, 6 or 9 o'clock can cut a piece out of the numeral when it is erased or drawn: the mask has
+  // the numeral (0 = 12 ... 3 = 9) near the given hand angle
+  auto nearNumerals = [](float degrees) -> uint8_t {
+    int rounded = (int)lroundf(degrees);
+    int offset = rounded % 90;
     if (offset > 45) offset -= 90;
-    return abs(offset) <= 15;
+    if (abs(offset) > 15) return 0;
+    return 1 << (((rounded + 45) / 90) % 4);
   };
-  bool redrawNumerals = analogHandsDrawn && (nearNumeral(analogSecondDegrees) ||
-                                             (minuteChanged && nearNumeral(analogMinuteDegrees)));
+  uint8_t numeralMask = 0;
+  if (analogHandsDrawn) {
+    numeralMask = nearNumerals(analogSecondDegrees);
+    if (minuteChanged) numeralMask |= nearNumerals(analogMinuteDegrees);
+  }
   if (analogHandsDrawn) {
     drawHand(analogSecondDegrees, secondLength, 2, 30, TFT_BLACK, TFT_BLACK);
     if (minuteChanged) {
@@ -1537,11 +1554,16 @@ void updateAnalogClock() {
     analogLastMinute = local.tm_min;
     analogMinuteDegrees = local.tm_min * 6.0f;
     analogHourDegrees = (local.tm_hour % 12) * 30.0f + local.tm_min * 0.5f;
+  }
+  // the date only changes once a day, drawing the text takes long enough to stop the second hand
+  int day = local.tm_year * 366 + local.tm_yday;
+  if (day != analogLastDay) {
+    analogLastDay = day;
     drawAnalogDate(local);
   }
   analogSecondDegrees = local.tm_sec * 6.0f;
 
-  if (redrawNumerals) drawAnalogNumerals();
+  if (numeralMask) drawAnalogNumerals(numeralMask);
   // the hour and minute hands are redrawn every time because erasing the second hand can cut a piece out of them
   drawHand(analogHourDegrees, hourLength, 7, 15, light, dark);
   drawHand(analogMinuteDegrees, minuteLength, 6, 15, light, dark);
