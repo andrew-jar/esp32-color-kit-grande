@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Arduino.h>
+
 // Supported languages: https://openweathermap.org/current#multi
 const String OPEN_WEATHER_MAP_LANGUAGE = "en";
 
