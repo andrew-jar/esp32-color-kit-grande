@@ -170,6 +170,8 @@ W katalogu [`case/`](case/) są pliki STL obudowy do wydruku, zaprojektowanej po
 - `9488_obudowa_bezotworu.stl` – część przednia z oknem na ekran,
 - `9488_tył.stl` – tył obudowy.
 
+<img height="400" alt="obudowa" src="case/9488_obudowa_bezotworu.jpg" />
+
 Przed drukiem sprawdź wymiary modułu wyświetlacza, bo różne egzemplarze 3,5" mają trochę inne płytki.
 
 ## Efekt końcowy
