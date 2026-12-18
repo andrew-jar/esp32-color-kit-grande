@@ -165,6 +165,13 @@ Piny SDA/SCL (GPIO23/22) dotyczą wyłącznie FT6236.
 - Naprawiono awarię zegara, gdy czas z NTP nie jest jeszcze dostępny (np. brak odpowiedzi serwera przy starcie).
 - Uporządkowano część plików tłumaczeń (usunięto nieużywane warianty).
 
+### 8) Obudowa (druk 3D)
+W katalogu [`case/`](case/) są pliki STL obudowy do wydruku, zaprojektowanej pod wyświetlacz 3,5" ILI9488 z dotykiem:
+- `9488_obudowa_bezotworu.stl` – część przednia z oknem na ekran,
+- `9488_tył.stl` – tył obudowy.
+
+Przed drukiem sprawdź wymiary modułu wyświetlacza, bo różne egzemplarze 3,5" mają trochę inne płytki.
+
 ## Efekt końcowy
 
 W porównaniu do oryginału projekt jest bardziej „użytkowy”:
