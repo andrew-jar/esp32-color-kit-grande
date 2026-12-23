@@ -137,6 +137,15 @@ void drawCurrentWeather();
 void drawForecast();
 void drawProgress(const char *text, int8_t percentage);
 void drawTimeAndDate();
+// the clock of the main screen: drawn again when the real second changes, also called between the steps of long
+// drawing so that the seconds do not stand still until the screen is complete
+time_t clockDrawnSecond = 0;
+void refreshClock(bool force = false) {
+  time_t nowSecond = time(nullptr);
+  if (!force && nowSecond == clockDrawnSecond) return;
+  clockDrawnSecond = nowSecond;
+  drawTimeAndDate();
+}
 String getWeatherIconName(uint16_t id, bool today);
 void initJpegDecoder();
 void initOpenFontRender();
@@ -204,14 +213,7 @@ void loop(void) {
 
   // the clock of the main screen follows the real second (a fixed 1 s task slowly drifts against it and repeats or
   // skips a second about once a minute)
-  if (currentScreen == SCREEN_MAIN) {
-    static time_t lastDrawnSecond = 0;
-    time_t nowSecond = time(nullptr);
-    if (nowSecond != lastDrawnSecond) {
-      lastDrawnSecond = nowSecond;
-      drawTimeAndDate();
-    }
-  }
+  if (currentScreen == SCREEN_MAIN) refreshClock();
 
   // night clock: starts when the time is in the range and nothing was touched for a while, ends with the range
   if (currentScreen == SCREEN_NIGHT_CLOCK) {
@@ -537,6 +539,7 @@ void drawAstro() {
   ofr.setFontSize(20);
   ofr.cdrawString(SUN_MOON_LABEL[0].c_str(), 60, 365);
   ofr.cdrawString(SUN_MOON_LABEL[1].c_str(), tft.width() - 60, 365);
+  refreshClock();
 
   ofr.setFontSize(18);
   // Sun
@@ -550,11 +553,13 @@ void drawAstro() {
   ofr.cdrawString(timestampBuffer, tft.width() - 60, 400);
   strftime(timestampBuffer, 26, UI_TIME_FORMAT_NO_SECONDS, localtime(&result.moon.set));
   ofr.cdrawString(timestampBuffer, tft.width() - 60, 425);
+  refreshClock();
 
   // Moon icon
   int imageIndex = round(result.moon.age * NUMBER_OF_MOON_IMAGES / LUNAR_MONTH);
   if (imageIndex == NUMBER_OF_MOON_IMAGES) imageIndex = NUMBER_OF_MOON_IMAGES - 1;
   ui.drawBmp("/moon/m-phase-" + String(imageIndex) + ".bmp", centerWidth - 37, 365);
+  refreshClock();
 
   ofr.setFontSize(14);
   ofr.cdrawString(MOON_PHASES[result.moon.phase.index].c_str(), centerWidth, 455);
@@ -570,6 +575,7 @@ void drawCurrentWeather() {
   // icon
   String weatherIcon = getWeatherIconName(currentWeather.weatherId, true);
   ui.drawBmp("/weather/" + weatherIcon + ".bmp", 5, 125);
+  refreshClock();
   // tft.drawRect(5, 125, 100, 100, 0x4228);
 
   // shrink the font until the description fits the screen width
@@ -584,11 +590,13 @@ void drawCurrentWeather() {
     ofr.setFontSize(descriptionFontSize);
   }
   ofr.cdrawString(weatherDescriptionText, centerWidth, 95, TFT_YELLOW, TFT_BLACK);
+  refreshClock();
 
   // temperature incl. symbol, slightly shifted to the right to find better balance due to the ° symbol
   ofr.setFontSize(48);
   text = String(currentWeather.temp, 1) + "°";
   ofr.cdrawString(text.c_str(), centerWidth + 10, 124);
+  refreshClock();
 
   ofr.setFontSize(18);
   // humidity
@@ -604,12 +612,15 @@ void drawCurrentWeather() {
   int windAngleIndex = round(currentWeather.windDeg * 8 / 360);
   if (windAngleIndex > 7) windAngleIndex = 0;
   ui.drawBmp("/wind/" + WIND_ICON_NAMES[windAngleIndex] + ".bmp", tft.width() - 80, 125);
+  refreshClock();
   // tft.drawRect(tft.width() - 80, 125, 75, 75, 0x4228);
 
   // wind speed
   text = String(currentWeather.windSpeed, 0);
   if (IS_METRIC) text += " m/s";
   else text += " mph";
+  // the clock changed the font size
+  ofr.setFontSize(18);
   ofr.cdrawString(text.c_str(), tft.width() - 43, 200);
 }
 
@@ -629,6 +640,7 @@ void drawForecast() {
     ofr.setFontSize(18);
     ofr.cdrawString(String(String(dayForecasts[i].minTemp, 0) + "-" + String(dayForecasts[i].maxTemp, 0) + "°").c_str(), x, 265);
     ui.drawBmp("/weather-small/" + getWeatherIconName(dayForecasts[i].conditionCode, false) + ".bmp", x - 25, 295);
+    refreshClock();
   }
 }
 
@@ -1787,10 +1799,11 @@ void repaint() {
 }
 
 void drawMainScreen() {
+  unsigned long drawStart = millis();
   currentScreen = SCREEN_MAIN;
   tft.fillScreen(TFT_BLACK);
 
-  drawTimeAndDate();
+  refreshClock(true);
   drawSeparator(90);
 
   drawCurrentWeather();
@@ -1800,6 +1813,8 @@ void drawMainScreen() {
   drawSeparator(355);
 
   drawAstro();
+  refreshClock();
+  log_i("Main screen drawn in %lu ms", millis() - drawStart);
 }
 
 void updateData(boolean updateProgressBar) {
