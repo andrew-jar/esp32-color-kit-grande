@@ -78,6 +78,9 @@ const String HELP_TEXT[] = {
   "Diagramm, unten", "zurück",
   "Kalender, oben / unten", "Monat",
   "Kalender, Mitte", "zurück",
+  "Luft und Details", "",
+  "Bildschirm, oben", "anderer Bildschirm",
+  "Bildschirm, unten", "zurück",
   "Einstellungen, Listen", "",
   "Einstellungszeile", "tippen = ändern",
   "Leiste rechts", "scrollt die Liste",
@@ -104,3 +107,34 @@ const String AIR_SHORT = "kurz";
 const String AIR_NO = "nein";
 const String AIR_LIMIT = "einschränken";
 const String AIR_SOURCE = "Daten: OpenWeatherMap, polnische GIOS-Skala";
+const String AIR_HINT = "Oben: Details | Unten: zurück";
+
+const String DETAILS_TITLE = "Details und Astronomie";
+const String DETAILS_HINT = "Oben: Luftqualität | Unten: zurück";
+const String DETAILS_WEATHER = "Wetter";
+const String DETAILS_FEELS = "Gefühlt";
+const String DETAILS_WIND = "Wind (Böen)";
+const String DETAILS_PRESSURE = "Luftdruck";
+const String DETAILS_VISIBILITY_CLOUDS = "Sicht / Wolken";
+const String DETAILS_DEW_POINT = "Taupunkt";
+const String DETAILS_SUN_MOON = "Sonne und Mond";
+const String DETAILS_DAY_LENGTH = "Tageslänge";
+const String DETAILS_DAY_CHANGE = "Änderung seit gestern";
+const String DETAILS_SINCE_SHORTEST = "Seit dem kürzesten Tag";
+const String DETAILS_SINCE_LONGEST = "Seit dem längsten Tag";
+const String DETAILS_MOON = "Mond";
+const String DETAILS_FULL_MOON = "Nächster Vollmond";
+const String DETAILS_NEW_MOON = "Nächster Neumond";
+const String DETAILS_TODAY = "heute";
+const String DETAILS_IN = "in ";
+const String DETAILS_DAY = " Tag";
+const String DETAILS_DAYS = " Tagen";
+const String SUMMARY_GUSTS = "Starke Windböen";
+const String SUMMARY_WIND = "Starker Wind";
+const String SUMMARY_COLDER = "Gefühlt deutlich kälter";
+const String SUMMARY_WARMER = "Gefühlt deutlich wärmer";
+const String SUMMARY_LOW_VISIBILITY = "Schlechte Sicht";
+const String SUMMARY_PRESSURE_DROP = "Luftdruck fällt schnell";
+const String SUMMARY_PRESSURE_RISE = "Luftdruck steigt schnell";
+const String SUMMARY_FROST = "Frost";
+const String SUMMARY_CALM = "Keine großen Überraschungen";

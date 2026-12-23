@@ -59,7 +59,8 @@ gdy chcesz zmienić dane:
   
   Gdy lista się nie mieści (np. przy włączonych godzinach), przewija się ją **szerokim paskiem przy prawej krawędzi**: dotknij go albo przeciągnij po nim palcem (jasny suwak pokazuje miejsce na liście). Dzięki temu przewijanie nie zmienia przypadkiem żadnego ustawienia. Na dole dwa przyciski: „Wstecz” wraca na ekran główny, a „O programie” otwiera informacje o programie.
 - **Zegar nocny:** w ustawionych godzinach (domyślnie 23–6), gdy przez 30 s nikt nie dotyka ekranu, ekran główny zamienia się w duży, biały zegar cyfrowy z datą na czarnym tle, bez pogody. Dotknięcie pokazuje zwykłe ekrany na 30 s (pierwsze dotknięcie tylko „budzi” ekran i niczego nie klika), potem zegar wraca sam, a poza zakresem godzin ekran wraca do normalnego trybu. Dane pogodowe i historia odświeżają się w tle bez ekranu startowego, więc wyświetlacz się nie rozświetla; przy błędzie zostają poprzednie dane. Przyciemnianie i zegar nocny działają niezależnie i można je łączyć.
-- **Jakość powietrza:** dotknięcie ikony pogody otwiera ekran z danymi z OpenWeatherMap Air Pollution API (ten sam klucz, lokalizacja z bieżącej pogody; dane modelowe, nie pomiar z czujnika): poziom ogólny w kolorze, **PM2.5** i **PM10** w µg/m³ z paskiem skali, indeks AQI (1–5) oraz NO2, O3 i SO2. Poziom (od „Bardzo dobra” do „Bardzo zła”) wynika z gorszego z PM2.5 i PM10 według polskiej skali GIOŚ, a na jego podstawie ekran podpowiada, czy **wietrzyć** i czy iść na **spacer**. Dotknięcie wraca na ekran główny.
+- **Jakość powietrza:** dotknięcie ikony pogody otwiera ekran z danymi z OpenWeatherMap Air Pollution API (ten sam klucz, lokalizacja z bieżącej pogody; dane modelowe, nie pomiar z czujnika): poziom ogólny w kolorze oraz paski ze skalą dla **PM2.5**, **PM10**, **NO2**, **O3** i **SO2** (µg/m³, biały znacznik pokazuje wartość). Poziom (od „Bardzo dobra” do „Bardzo zła”) wynika z najgorszego ze wskaźników według polskiej skali GIOŚ, a na jego podstawie ekran podpowiada, czy **wietrzyć** i czy iść na **spacer**. Dotknięcie górnej połowy otwiera „Szczegóły i astronomia”, dolnej wraca na ekran główny.
+- **Szczegóły i astronomia:** sekcja „Pogoda” (temperatura odczuwalna, wiatr z porywami, ciśnienie ze zmianą w ostatnich 3 h, widoczność i zachmurzenie, punkt rosy), sekcja „Słońce i Księżyc” (długość dnia, zmiana od wczoraj i od najkrótszego/najdłuższego dnia, faza i oświetlenie Księżyca, dni do najbliższej pełni i nowiu) oraz jednozdaniowe podsumowanie (np. silne porywy, odczuwalnie znacznie zimniej). Wartości są liczone z danych OpenWeatherMap i z historii ciśnienia; porywy wiatru dodaje łatka biblioteki (`patch_libs.py`). Dotknięcie górnej połowy wraca do jakości powietrza, dolnej na ekran główny.
 - **Gesty / Pomoc:** przewijana lista (pasek po prawej, jak w ustawieniach) w czterech grupach: ekran główny, wykresy i kalendarz, ustawienia i listy, przytrzymanie oraz objaśnienie symboli ekranu jakości powietrza (PM2.5, PM10, NO2, O3, SO2). Dotknięcie poza paskiem wraca do ustawień. Dzięki temu nie trzeba pamiętać gestów z tego opisu.
 - Okno „O programie” pokazuje nazwę i wersję, autora (`AUTHOR_NAME`), informację o oryginale ThingPulse, **kod QR z linkiem do repozytorium** (`PROJECT_URL`) oraz dane urządzenia: adres IP, siłę sygnału Wi‑Fi, czas ostatniej aktualizacji i czas pracy. Dotknięcie w dowolnym miejscu wraca do ustawień.
 - Przycisk BOOT: przytrzymanie 2 s i puszczenie otwiera portal ustawień Wi‑Fi, a przy dotyku XPT2046 przytrzymanie **5 s** uruchamia kalibrację dotyku (ratunek, gdy dotyk przestał trafiać w przyciski). Ekran na bieżąco podpowiada, co zrobi puszczenie przycisku („Puść = portal Wi‑Fi, trzymaj dalej = kalibracja”, po 5 s „Puść = kalibracja dotyku”).
@@ -91,6 +92,10 @@ Jakość powietrza (dotknięcie ikony pogody):
 
 <img height="600" alt="jakość powietrza" src="docs/powietrze.jpg" />
 
+Szczegóły i astronomia (z ekranu jakości powietrza: dotknięcie górnej połowy):
+
+<img height="600" alt="szczegóły i astronomia" src="docs/szczegoly.jpg" />
+
 Zegar nocny (w ustawionych godzinach, po 30 s bez dotyku):
 
 <img height="600" alt="zegar nocny" src="docs/zegar_nocny.jpg" />
@@ -103,6 +108,8 @@ Zegar nocny (w ustawionych godzinach, po 30 s bez dotyku):
 - **1.5.0** – ekran „Jakość powietrza” (PM2.5, PM10, AQI, rady dotyczące wietrzenia i spaceru); dotknięcie pola pogody bieżącej podzielone na ikonę (powietrze) i resztę (wykresy).
 - **1.5.1** – jakość powietrza: paski dla PM2.5, PM10, NO2, O3 i SO2, poziom ogólny z najgorszego wskaźnika, mniejsze „Wietrzenie” i „Spacer”.
 - **1.6.0** – szeroki pasek przewijania przy prawej krawędzi w ustawieniach i w pomocy (koniec przypadkowych zmian ustawień przy przewijaniu); w „Gesty / Pomoc” objaśnienie symboli jakości powietrza.
+- **1.6.1 – 1.6.2** – równe odliczanie sekund (zegar analogowy rysuje datę raz na dobę, zegar główny odświeża się także w trakcie rysowania ekranu).
+- **1.7.0** – ekran „Szczegóły i astronomia” (wejście z ekranu jakości powietrza: góra/dół), porywy wiatru w łatce biblioteki.
 
 ### 4) Obsługa dotyku (FT6236 i XPT2046)
 Typ dotyku wybiera się raz w pliku `src/settings.h` (to ustawienie kompilacji, nie zmienia się razem z siecią Wi‑Fi):

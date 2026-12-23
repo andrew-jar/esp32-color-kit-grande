@@ -77,6 +77,9 @@ const String HELP_TEXT[] = {
   "Wykres, dół", "powrót",
   "Kalendarz, góra / dół", "miesiąc",
   "Kalendarz, środek", "powrót",
+  "Powietrze i szczegóły", "",
+  "Ekran, góra", "drugi ekran",
+  "Ekran, dół", "powrót",
   "Ustawienia i listy", "",
   "Wiersz ustawień", "dotknij, by zmienić",
   "Pasek po prawej", "przewija listę",
@@ -103,3 +106,34 @@ const String AIR_SHORT = "krótko";
 const String AIR_NO = "nie";
 const String AIR_LIMIT = "ogranicz";
 const String AIR_SOURCE = "Dane: OpenWeatherMap, skala GIOŚ";
+const String AIR_HINT = "Góra: szczegóły | Dół: powrót";
+
+const String DETAILS_TITLE = "Szczegóły i astronomia";
+const String DETAILS_HINT = "Góra: powietrze | Dół: powrót";
+const String DETAILS_WEATHER = "Pogoda";
+const String DETAILS_FEELS = "Odczuwalna";
+const String DETAILS_WIND = "Wiatr (porywy)";
+const String DETAILS_PRESSURE = "Ciśnienie";
+const String DETAILS_VISIBILITY_CLOUDS = "Widoczność / chmury";
+const String DETAILS_DEW_POINT = "Punkt rosy";
+const String DETAILS_SUN_MOON = "Słońce i Księżyc";
+const String DETAILS_DAY_LENGTH = "Długość dnia";
+const String DETAILS_DAY_CHANGE = "Zmiana od wczoraj";
+const String DETAILS_SINCE_SHORTEST = "Od najkrótszego dnia";
+const String DETAILS_SINCE_LONGEST = "Od najdłuższego dnia";
+const String DETAILS_MOON = "Księżyc";
+const String DETAILS_FULL_MOON = "Najbliższa pełnia";
+const String DETAILS_NEW_MOON = "Najbliższy nów";
+const String DETAILS_TODAY = "dziś";
+const String DETAILS_IN = "za ";
+const String DETAILS_DAY = " dzień";
+const String DETAILS_DAYS = " dni";
+const String SUMMARY_GUSTS = "Silne porywy wiatru";
+const String SUMMARY_WIND = "Silny wiatr";
+const String SUMMARY_COLDER = "Odczuwalnie znacznie zimniej";
+const String SUMMARY_WARMER = "Odczuwalnie znacznie cieplej";
+const String SUMMARY_LOW_VISIBILITY = "Słaba widoczność";
+const String SUMMARY_PRESSURE_DROP = "Szybki spadek ciśnienia";
+const String SUMMARY_PRESSURE_RISE = "Szybki wzrost ciśnienia";
+const String SUMMARY_FROST = "Mróz";
+const String SUMMARY_CALM = "Bez większych zaskoczeń";

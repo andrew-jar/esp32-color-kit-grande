@@ -45,7 +45,7 @@ unsigned long lastTimeSyncMillis = 0;
 unsigned long lastUpdateMillis = 0;
 // which screen is shown
 enum Screen { SCREEN_MAIN, SCREEN_FORECAST, SCREEN_HISTORY, SCREEN_CALENDAR, SCREEN_ABOUT, SCREEN_ANALOG,
-              SCREEN_SETTINGS, SCREEN_CONFIRM_CALIBRATION, SCREEN_HELP, SCREEN_NIGHT_CLOCK, SCREEN_AIR };
+              SCREEN_SETTINGS, SCREEN_CONFIRM_CALIBRATION, SCREEN_HELP, SCREEN_NIGHT_CLOCK, SCREEN_AIR, SCREEN_DETAILS };
 Screen currentScreen = SCREEN_MAIN;
 // set when a setting needs fresh data (units): the weather is reloaded when the settings screen is left
 bool settingsRefreshNeeded = false;
@@ -119,6 +119,7 @@ void updateAnalogClock();
 void drawSettingsScreen();
 void drawHelpScreen();
 void drawAirScreen();
+void drawDetailsScreen();
 void drawNightClockScreen();
 void updateNightClock();
 void quietUpdate();
@@ -426,6 +427,7 @@ void checkTouch() {
     else if (currentScreen == SCREEN_HELP) drawHelpScreen();
     else if (currentScreen == SCREEN_NIGHT_CLOCK) drawNightClockScreen();
     else if (currentScreen == SCREEN_AIR) drawAirScreen();
+    else if (currentScreen == SCREEN_DETAILS) drawDetailsScreen();
     else if (currentScreen == SCREEN_CONFIRM_CALIBRATION) drawCalibrationConfirmScreen();
     else drawMainScreen();
     return;
@@ -457,8 +459,15 @@ void checkTouch() {
     handleSettingsTap(lastTouchX, lastTouchY);
   } else if (currentScreen == SCREEN_CONFIRM_CALIBRATION) {
     handleCalibrationConfirmTap(lastTouchX, lastTouchY);
-  } else if (currentScreen == SCREEN_ANALOG || currentScreen == SCREEN_AIR) {
+  } else if (currentScreen == SCREEN_ANALOG) {
     drawMainScreen();
+  } else if (currentScreen == SCREEN_AIR) {
+    // air quality and the details are a pair like the charts: upper half = the other one, lower half = main screen
+    if (upperHalf) drawDetailsScreen();
+    else drawMainScreen();
+  } else if (currentScreen == SCREEN_DETAILS) {
+    if (upperHalf) drawAirScreen();
+    else drawMainScreen();
   } else if (currentScreen == SCREEN_CALENDAR) {
     // upper third = previous month, middle third = back, lower third = next month
     if (lastTouchY < tft.height() / 3) {
@@ -1013,7 +1022,7 @@ void drawAirScreen() {
   ofr.setFontSize(24);
   ofr.cdrawString(AIR_TITLE.c_str(), centerWidth, 8, TFT_YELLOW, TFT_BLACK);
   ofr.setFontSize(14);
-  ofr.cdrawString(ABOUT_HINT.c_str(), centerWidth, 458, TFT_DARKGREY, TFT_BLACK);
+  ofr.cdrawString(AIR_HINT.c_str(), centerWidth, 458, TFT_DARKGREY, TFT_BLACK);
   if (!airQuality.valid) {
     ofr.setFontSize(20);
     ofr.cdrawString(AIR_NO_DATA.c_str(), centerWidth, 200, TFT_LIGHTGREY, TFT_BLACK);
@@ -1052,6 +1061,235 @@ void drawAirScreen() {
   snprintf(text, sizeof(text), "AQI OpenWeatherMap: %d / 5", airQuality.aqi);
   ofr.cdrawString(text, centerWidth, 414, TFT_LIGHTGREY, TFT_BLACK);
   ofr.cdrawString(AIR_SOURCE.c_str(), centerWidth, 432, TFT_DARKGREY, TFT_BLACK);
+}
+
+// ---- details and astronomy screen --------------------------------------------------------------------------------
+
+// Length of the day in seconds from the sun rise and set of a calculation, -1 if the sun does not rise or set
+long sunDaySeconds(const SunMoonCalc::Result &result) {
+  if (result.sun.rise <= 0 || result.sun.set <= 0) return -1;
+  long seconds = (long)(result.sun.set - result.sun.rise);
+  if (seconds < 0) seconds += 86400;
+  return seconds;
+}
+
+// Noon (UTC) of the last 21st of June or December that is not in the future
+time_t lastSolstice(bool december, time_t now) {
+  struct tm local;
+  localtime_r(&now, &local);
+  struct tm solstice = {};
+  solstice.tm_year = local.tm_year;
+  solstice.tm_mon = december ? 11 : 5;
+  solstice.tm_mday = 21;
+  solstice.tm_hour = 12;
+  time_t t = mkgmtime(&solstice);
+  if (t > now) {
+    solstice.tm_year--;
+    t = mkgmtime(&solstice);
+  }
+  return t;
+}
+
+// Change of the pressure in the last 3 hours from the stored history, false if there is no sample around that time
+bool pressureChange3h(int &change) {
+  time_t now = time(nullptr);
+  if (!historyTimeIsValid(now) || currentWeather.pressure == 0) return false;
+  long target = (long)now - 3 * 3600;
+  long bestDistance = 75 * 60;
+  int found = -1;
+  for (uint16_t i = 0; i < historyCount; i++) {
+    long distance = labs((long)history[i].time - target);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      found = i;
+    }
+  }
+  if (found < 0) return false;
+  change = (int)currentWeather.pressure - (int)history[found].pressure;
+  return true;
+}
+
+// Dew point (Magnus formula) in the displayed unit, false without a humidity
+bool dewPoint(float &result) {
+  if (currentWeather.humidity == 0) return false;
+  float celsius = IS_METRIC ? currentWeather.temp : (currentWeather.temp - 32) / 1.8f;
+  const float a = 17.62f, b = 243.12f;
+  float gamma = a * celsius / (b + celsius) + logf(currentWeather.humidity / 100.0f);
+  float dew = b * gamma / (a - gamma);
+  result = IS_METRIC ? dew : dew * 1.8f + 32;
+  return true;
+}
+
+String daysText(double days) {
+  long n = lround(days);
+  if (n <= 0) return DETAILS_TODAY;
+  return DETAILS_IN + String(n) + (n == 1 ? DETAILS_DAY : DETAILS_DAYS);
+}
+
+// Texts of the summary: at most two phrases, the first with a capital letter, the second continues the sentence
+String detailsSummary() {
+  const float toMetersPerSecond = IS_METRIC ? 1.0f : 0.44704f;
+  float wind = currentWeather.windSpeed * toMetersPerSecond;
+  float gust = currentWeather.windGust * toMetersPerSecond;
+  float feelsDifference = (currentWeather.feelsLike - currentWeather.temp) * (IS_METRIC ? 1.0f : 5.0f / 9.0f);
+  int pressureChange = 0;
+  bool hasPressureChange = pressureChange3h(pressureChange);
+  float celsius = IS_METRIC ? currentWeather.temp : (currentWeather.temp - 32) / 1.8f;
+
+  const String *phrases[2];
+  uint8_t count = 0;
+  auto add = [&](const String &phrase) {
+    if (count < 2) phrases[count++] = &phrase;
+  };
+  if (gust >= 14) add(SUMMARY_GUSTS);
+  else if (wind >= 10) add(SUMMARY_WIND);
+  if (feelsDifference <= -4) add(SUMMARY_COLDER);
+  else if (feelsDifference >= 4) add(SUMMARY_WARMER);
+  if (currentWeather.visibility > 0 && currentWeather.visibility < 1000) add(SUMMARY_LOW_VISIBILITY);
+  if (hasPressureChange && pressureChange <= -4) add(SUMMARY_PRESSURE_DROP);
+  else if (hasPressureChange && pressureChange >= 4) add(SUMMARY_PRESSURE_RISE);
+  if (celsius <= 0) add(SUMMARY_FROST);
+  if (count == 0) return SUMMARY_CALM;
+
+  String text = *phrases[0];
+  if (count == 2) {
+    String second = *phrases[1];
+    // the second phrase continues the sentence
+    if (second.length() > 0 && second[0] >= 'A' && second[0] <= 'Z') second.setCharAt(0, second[0] + ('a' - 'A'));
+    text += ", " + second;
+  }
+  return text;
+}
+
+// Centered text broken into lines at spaces
+void drawWrappedText(const String &text, int16_t y, int16_t maxWidth, int16_t lineHeight, uint16_t color) {
+  String line;
+  int start = 0;
+  while (start <= (int)text.length()) {
+    int end = text.indexOf(' ', start);
+    if (end < 0) end = text.length();
+    String word = text.substring(start, end);
+    String candidate = line.length() == 0 ? word : line + " " + word;
+    if (line.length() > 0 && ofr.getTextWidth("%s", candidate.c_str()) > maxWidth) {
+      ofr.cdrawString(line.c_str(), centerWidth, y, color, TFT_BLACK);
+      y += lineHeight;
+      line = word;
+    } else {
+      line = candidate;
+    }
+    start = end + 1;
+  }
+  if (line.length() > 0) ofr.cdrawString(line.c_str(), centerWidth, y, color, TFT_BLACK);
+}
+
+void drawDetailsRow(int16_t &y, const String &label, const String &value) {
+  ofr.setFontSize(16);
+  ofr.drawString(label.c_str(), 10, y, TFT_WHITE, TFT_BLACK);
+  ofr.rdrawString(value.c_str(), 310, y, TFT_CYAN, TFT_BLACK);
+  y += 22;
+}
+
+void drawDetailsHeading(int16_t &y, const String &text) {
+  ofr.setFontSize(16);
+  ofr.drawString(text.c_str(), 10, y, TFT_YELLOW, TFT_BLACK);
+  tft.drawFastHLine(10, y + 22, tft.width() - 20, 0x4228);
+  y += 26;
+}
+
+void drawDetailsScreen() {
+  unsigned long drawStart = millis();
+  currentScreen = SCREEN_DETAILS;
+  tft.fillScreen(TFT_BLACK);
+
+  // title (shrinks to fit) and the place
+  int titleSize = 24;
+  ofr.setFontSize(titleSize);
+  while (titleSize > 16 && ofr.getTextWidth("%s", DETAILS_TITLE.c_str()) > tft.width() - 10) {
+    titleSize -= 2;
+    ofr.setFontSize(titleSize);
+  }
+  ofr.cdrawString(DETAILS_TITLE.c_str(), centerWidth, 6, TFT_YELLOW, TFT_BLACK);
+  ofr.setFontSize(14);
+  String place = currentWeather.cityName;
+  if (currentWeather.country.length() > 0) place += ", " + currentWeather.country;
+  ofr.cdrawString(place.c_str(), centerWidth, 34, TFT_LIGHTGREY, TFT_BLACK);
+  ofr.setFontSize(14);
+  ofr.cdrawString(DETAILS_HINT.c_str(), centerWidth, 458, TFT_DARKGREY, TFT_BLACK);
+
+  char text[48];
+  int16_t y = 56;
+  drawDetailsHeading(y, DETAILS_WEATHER);
+
+  snprintf(text, sizeof(text), "%.0f°", currentWeather.feelsLike);
+  drawDetailsRow(y, DETAILS_FEELS, text);
+
+  const char *windUnit = IS_METRIC ? "m/s" : "mph";
+  if (currentWeather.windGust > 0) snprintf(text, sizeof(text), "%.0f (%.0f) %s", currentWeather.windSpeed, currentWeather.windGust, windUnit);
+  else snprintf(text, sizeof(text), "%.0f %s", currentWeather.windSpeed, windUnit);
+  drawDetailsRow(y, DETAILS_WIND, text);
+
+  int pressureChange = 0;
+  if (pressureChange3h(pressureChange)) snprintf(text, sizeof(text), "%d hPa (%+d / 3 h)", currentWeather.pressure, pressureChange);
+  else snprintf(text, sizeof(text), "%d hPa", currentWeather.pressure);
+  drawDetailsRow(y, DETAILS_PRESSURE, text);
+
+  char visibility[16];
+  if (!IS_METRIC) snprintf(visibility, sizeof(visibility), "%.1f mi", currentWeather.visibility * 0.000621371f);
+  else if (currentWeather.visibility >= 1000) snprintf(visibility, sizeof(visibility), "%.0f km", currentWeather.visibility / 1000.0f);
+  else snprintf(visibility, sizeof(visibility), "%d m", currentWeather.visibility);
+  snprintf(text, sizeof(text), "%s / %d %%", visibility, currentWeather.clouds);
+  drawDetailsRow(y, DETAILS_VISIBILITY_CLOUDS, text);
+
+  float dew;
+  if (dewPoint(dew)) snprintf(text, sizeof(text), "%.0f°", dew);
+  else snprintf(text, sizeof(text), "--");
+  drawDetailsRow(y, DETAILS_DEW_POINT, text);
+
+  y += 6;
+  drawDetailsHeading(y, DETAILS_SUN_MOON);
+
+  time_t now = time(nullptr);
+  double lat = currentWeather.lat, lon = currentWeather.lon;
+  SunMoonCalc::Result today = SunMoonCalc(now, lat, lon).calculateSunAndMoonData();
+  long todaySeconds = sunDaySeconds(today);
+  if (todaySeconds >= 0) {
+    int minutes = (todaySeconds + 30) / 60;
+    snprintf(text, sizeof(text), "%d h %02d min", minutes / 60, minutes % 60);
+  } else {
+    snprintf(text, sizeof(text), "--");
+  }
+  drawDetailsRow(y, DETAILS_DAY_LENGTH, text);
+
+  long yesterdaySeconds = sunDaySeconds(SunMoonCalc(now - 86400, lat, lon).calculateSunAndMoonData());
+  if (todaySeconds >= 0 && yesterdaySeconds >= 0) {
+    long change = lround((todaySeconds - yesterdaySeconds) / 60.0);
+    snprintf(text, sizeof(text), "%+ld min", change);
+    drawDetailsRow(y, DETAILS_DAY_CHANGE, text);
+
+    // since the shortest day while the days grow, since the longest one while they shrink
+    bool growing = todaySeconds >= yesterdaySeconds;
+    bool northern = lat >= 0;
+    bool december = growing == northern;
+    time_t solstice = lastSolstice(december, now);
+    long solsticeSeconds = sunDaySeconds(SunMoonCalc(solstice, lat, lon).calculateSunAndMoonData());
+    if (solsticeSeconds >= 0) {
+      snprintf(text, sizeof(text), "%+ld min", lround((todaySeconds - solsticeSeconds) / 60.0));
+      drawDetailsRow(y, growing ? DETAILS_SINCE_SHORTEST : DETAILS_SINCE_LONGEST, text);
+    }
+  }
+
+  snprintf(text, sizeof(text), "%s, %.0f%%", MOON_PHASES[today.moon.phase.index].c_str(), today.moon.illumination * 100);
+  drawDetailsRow(y, DETAILS_MOON, text);
+  double age = today.moon.age;
+  drawDetailsRow(y, DETAILS_FULL_MOON, daysText(fmod(LUNAR_MONTH * 1.5 - age, LUNAR_MONTH)));
+  drawDetailsRow(y, DETAILS_NEW_MOON, daysText(fmod(LUNAR_MONTH * 2 - age, LUNAR_MONTH)));
+
+  // summary in a sentence
+  y += 8;
+  tft.drawFastHLine(10, y, tft.width() - 20, 0x4228);
+  ofr.setFontSize(16);
+  drawWrappedText(detailsSummary(), y + 10, tft.width() - 20, 20, TFT_YELLOW);
+  log_i("Details screen drawn in %lu ms", millis() - drawStart);
 }
 
 // ---- settings screen --------------------------------------------------------------------------------------------
@@ -1819,6 +2057,8 @@ void drawMainScreen() {
 
 void updateData(boolean updateProgressBar) {
   if(updateProgressBar) drawProgress("Pobieranie pogody...", 70);
+  // the gust is missing in the answer when there is none, the library would keep the old value
+  currentWeather.windGust = 0;
   OpenWeatherMapCurrent *currentWeatherClient = new OpenWeatherMapCurrent();
   currentWeatherClient->setMetric(IS_METRIC);
   currentWeatherClient->setLanguage(OPEN_WEATHER_MAP_LANGUAGE);

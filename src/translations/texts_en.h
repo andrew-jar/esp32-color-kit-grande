@@ -77,6 +77,9 @@ const String HELP_TEXT[] = {
   "Chart, bottom", "back",
   "Calendar, top / bottom", "month",
   "Calendar, middle", "back",
+  "Air and details", "",
+  "Screen, top", "other screen",
+  "Screen, bottom", "back",
   "Settings and lists", "",
   "Settings row", "touch to change",
   "Bar on the right", "scrolls the list",
@@ -103,3 +106,34 @@ const String AIR_SHORT = "briefly";
 const String AIR_NO = "no";
 const String AIR_LIMIT = "limit";
 const String AIR_SOURCE = "Data: OpenWeatherMap, Polish GIOS scale";
+const String AIR_HINT = "Top: details | Bottom: back";
+
+const String DETAILS_TITLE = "Details and astronomy";
+const String DETAILS_HINT = "Top: air quality | Bottom: back";
+const String DETAILS_WEATHER = "Weather";
+const String DETAILS_FEELS = "Feels like";
+const String DETAILS_WIND = "Wind (gusts)";
+const String DETAILS_PRESSURE = "Pressure";
+const String DETAILS_VISIBILITY_CLOUDS = "Visibility / clouds";
+const String DETAILS_DEW_POINT = "Dew point";
+const String DETAILS_SUN_MOON = "Sun and Moon";
+const String DETAILS_DAY_LENGTH = "Day length";
+const String DETAILS_DAY_CHANGE = "Change since yesterday";
+const String DETAILS_SINCE_SHORTEST = "Since the shortest day";
+const String DETAILS_SINCE_LONGEST = "Since the longest day";
+const String DETAILS_MOON = "Moon";
+const String DETAILS_FULL_MOON = "Next full moon";
+const String DETAILS_NEW_MOON = "Next new moon";
+const String DETAILS_TODAY = "today";
+const String DETAILS_IN = "in ";
+const String DETAILS_DAY = " day";
+const String DETAILS_DAYS = " days";
+const String SUMMARY_GUSTS = "Strong wind gusts";
+const String SUMMARY_WIND = "Strong wind";
+const String SUMMARY_COLDER = "Feels much colder";
+const String SUMMARY_WARMER = "Feels much warmer";
+const String SUMMARY_LOW_VISIBILITY = "Poor visibility";
+const String SUMMARY_PRESSURE_DROP = "Pressure falling fast";
+const String SUMMARY_PRESSURE_RISE = "Pressure rising fast";
+const String SUMMARY_FROST = "Freezing";
+const String SUMMARY_CALM = "No big surprises";
