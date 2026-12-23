@@ -43,10 +43,11 @@ gdy chcesz zmienić dane:
 |---|---|
 | zegar i data, lewa połowa | kalendarz |
 | zegar i data, prawa połowa | zegar analogowy |
-| pogoda bieżąca, ikona pogody (lewa 1/3) | **jakość powietrza** |
+| pogoda bieżąca, ikona pogody (lewa 1/3) | **jakość powietrza** (a z niej, dotknięciem górnej połowy, „Szczegóły i astronomia”) |
 | pogoda bieżąca, temperatura i wiatr (pozostałe 2/3) | wykresy prognozy i historii |
 | prognoza 4 dni | odświeżenie pogody (nie częściej niż co 10 s, `TOUCH_REFRESH_COOLDOWN_MS`) |
 | słońce i księżyc | ustawienia |
+
 - **Ekran ustawień** (słońce i księżyc na ekranie głównym; zapisywane w pamięci urządzenia, przetrwają restart):
   - **jasność** – suwak: dotknij paska albo przeciągnij po nim palcem, 5 poziomów, zmienia się na bieżąco (tylko gdy w `platformio.ini` jest zdefiniowane `TFT_BL`),
   - **przyciemnianie** – jasność spada do minimum między wybranymi godzinami; lewa połowa wiersza godziny zmniejsza, prawa zwiększa (też tylko z `TFT_BL`),
