@@ -147,6 +147,41 @@ void refreshClock(bool force = false) {
   clockDrawnSecond = nowSecond;
   drawTimeAndDate();
 }
+
+// A thin bar at the bottom edge of the main screen: it fills from left to right until the next weather update. Move it
+// with UPDATE_BAR_Y if the case hides the edge of the display.
+const int16_t UPDATE_BAR_X = 10;
+const int16_t UPDATE_BAR_Y = 475;
+const int16_t UPDATE_BAR_WIDTH = 295;
+const int16_t UPDATE_BAR_HEIGHT = 2;
+void refreshUpdateBar(bool force = false) {
+  static int drawnWidth = -1;
+  if (currentScreen != SCREEN_MAIN || lastUpdateMillis == 0) return;
+  unsigned long intervalMs = appSettings.updateMinutes * 60UL * 1000UL;
+  unsigned long elapsed = millis() - lastUpdateMillis;
+  int width = elapsed >= intervalMs ? UPDATE_BAR_WIDTH : (int)((uint64_t)elapsed * UPDATE_BAR_WIDTH / intervalMs);
+  if (!force && width == drawnWidth) return;
+  if (force || width < drawnWidth) {
+    tft.fillRect(UPDATE_BAR_X, UPDATE_BAR_Y, UPDATE_BAR_WIDTH, UPDATE_BAR_HEIGHT, 0x2104);
+  }
+  if (width > 0) tft.fillRect(UPDATE_BAR_X, UPDATE_BAR_Y, width, UPDATE_BAR_HEIGHT, tft.color565(0, 120, 140));
+  drawnWidth = width;
+}
+
+// Minutes until the next weather update (rounded up), 0 when it is due
+int minutesToNextUpdate() {
+  unsigned long intervalMs = appSettings.updateMinutes * 60UL * 1000UL;
+  unsigned long elapsed = millis() - lastUpdateMillis;
+  if (lastUpdateMillis == 0 || elapsed >= intervalMs) return 0;
+  return (int)((intervalMs - elapsed + 59999) / 60000);
+}
+
+// "in 12 min" for the text of the next update
+String nextUpdateText() {
+  int minutes = minutesToNextUpdate();
+  if (minutes == 0) return DETAILS_SOON;
+  return DETAILS_IN + String(minutes) + " min";
+}
 String getWeatherIconName(uint16_t id, bool today);
 void initJpegDecoder();
 void initOpenFontRender();
@@ -214,7 +249,10 @@ void loop(void) {
 
   // the clock of the main screen follows the real second (a fixed 1 s task slowly drifts against it and repeats or
   // skips a second about once a minute)
-  if (currentScreen == SCREEN_MAIN) refreshClock();
+  if (currentScreen == SCREEN_MAIN) {
+    refreshClock();
+    refreshUpdateBar();
+  }
 
   // night clock: starts when the time is in the range and nothing was touched for a while, ends with the range
   if (currentScreen == SCREEN_NIGHT_CLOCK) {
@@ -973,6 +1011,8 @@ void drawAboutScreen() {
            (unsigned)(uptime % 86400 / 3600), (unsigned)(uptime % 3600 / 60));
   line = ABOUT_UPTIME + ": " + uptimeText;
   ofr.cdrawString(line.c_str(), centerWidth, 412, TFT_WHITE, TFT_BLACK);
+  line = ABOUT_NEXT_UPDATE + ": " + nextUpdateText();
+  ofr.cdrawString(line.c_str(), centerWidth, 432, TFT_WHITE, TFT_BLACK);
 
   ofr.cdrawString(ABOUT_HINT.c_str(), centerWidth, 458, TFT_DARKGREY, TFT_BLACK);
 }
@@ -1289,6 +1329,13 @@ void drawDetailsScreen() {
   tft.drawFastHLine(10, y, tft.width() - 20, 0x4228);
   ofr.setFontSize(16);
   drawWrappedText(detailsSummary(), y + 10, tft.width() - 20, 20, TFT_YELLOW);
+
+  // when the data was updated and when the next update is due
+  time_t updated = now - (millis() - lastUpdateMillis) / 1000;
+  strftime(timestampBuffer, sizeof(timestampBuffer), UI_TIME_FORMAT_NO_SECONDS, localtime(&updated));
+  String updateLine = DETAILS_UPDATED + " " + timestampBuffer + ", " + DETAILS_NEXT + " " + nextUpdateText();
+  ofr.setFontSize(14);
+  ofr.cdrawString(updateLine.c_str(), centerWidth, 436, TFT_LIGHTGREY, TFT_BLACK);
   log_i("Details screen drawn in %lu ms", millis() - drawStart);
 }
 
@@ -2052,6 +2099,7 @@ void drawMainScreen() {
 
   drawAstro();
   refreshClock();
+  refreshUpdateBar(true);
   log_i("Main screen drawn in %lu ms", millis() - drawStart);
 }
 
