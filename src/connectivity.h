@@ -22,6 +22,8 @@ bool startWiFi(bool forcePortal = false, PortalCallback onPortalStart = nullptr)
   WiFiManager wm;
   wm.setDebugOutput(false);
   wm.setConnectTimeout(20);
+  // after a power failure the router is often not ready yet: try the stored network a few times before the portal
+  wm.setConnectRetries(3);
   wm.setConfigPortalTimeout(CONFIG_PORTAL_TIMEOUT_SECONDS);
   wm.setBreakAfterConfig(true);
   wm.setTitle(APP_NAME);

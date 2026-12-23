@@ -129,6 +129,7 @@ const String DETAILS_IN = "za ";
 const String DETAILS_DAY = " dzień";
 const String DETAILS_DAYS = " dni";
 const String DETAILS_SOON = "za chwilę";
+const String DATA_FROM = "Dane z";
 const String DETAILS_UPDATED = "Aktualizacja";
 const String DETAILS_NEXT = "następna";
 const String ABOUT_NEXT_UPDATE = "Następna aktualizacja";

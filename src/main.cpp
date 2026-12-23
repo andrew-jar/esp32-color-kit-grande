@@ -43,6 +43,14 @@ GfxUi ui = GfxUi(&tft, &ofr);
 // time management variables
 unsigned long lastTimeSyncMillis = 0;
 unsigned long lastUpdateMillis = 0;
+// the weather in memory comes from a successful request: it stays on the screen when later requests fail
+bool weatherLoaded = false;
+unsigned long lastSuccessMillis = 0;
+time_t lastSuccessTime = 0;
+// the last request failed (the data on the screen is older than it should be)
+bool lastAttemptFailed = false;
+// the main screen was drawn with the "data from ..." note instead of the weather description
+bool staleShown = false;
 // which screen is shown
 enum Screen { SCREEN_MAIN, SCREEN_FORECAST, SCREEN_HISTORY, SCREEN_CALENDAR, SCREEN_ABOUT, SCREEN_ANALOG,
               SCREEN_SETTINGS, SCREEN_CONFIRM_CALIBRATION, SCREEN_HELP, SCREEN_NIGHT_CLOCK, SCREEN_AIR, SCREEN_DETAILS };
@@ -122,7 +130,8 @@ void drawAirScreen();
 void drawDetailsScreen();
 void drawNightClockScreen();
 void updateNightClock();
-void quietUpdate();
+void backgroundUpdate();
+bool fetchWeather(bool showProgress);
 bool nightClockActive();
 void handleHelpDrag(uint16_t x, uint16_t y);
 void drawCalibrationConfirmScreen();
@@ -154,17 +163,29 @@ const int16_t UPDATE_BAR_X = 10;
 const int16_t UPDATE_BAR_Y = 475;
 const int16_t UPDATE_BAR_WIDTH = 295;
 const int16_t UPDATE_BAR_HEIGHT = 2;
+// the data is older than two update intervals: the requests keep failing
+bool weatherDataStale() {
+  return weatherLoaded && millis() - lastSuccessMillis > 2UL * appSettings.updateMinutes * 60UL * 1000UL;
+}
 void refreshUpdateBar(bool force = false) {
   static int drawnWidth = -1;
+  static uint8_t drawnState = 255;
   if (currentScreen != SCREEN_MAIN || lastUpdateMillis == 0) return;
   unsigned long intervalMs = appSettings.updateMinutes * 60UL * 1000UL;
   unsigned long elapsed = millis() - lastUpdateMillis;
   int width = elapsed >= intervalMs ? UPDATE_BAR_WIDTH : (int)((uint64_t)elapsed * UPDATE_BAR_WIDTH / intervalMs);
+  // blue-green = all right, orange = the last request failed, red = the data is much too old
+  uint8_t state = weatherDataStale() ? 2 : (lastAttemptFailed ? 1 : 0);
+  if (state != drawnState) {
+    drawnState = state;
+    force = true;
+  }
   if (!force && width == drawnWidth) return;
   if (force || width < drawnWidth) {
     tft.fillRect(UPDATE_BAR_X, UPDATE_BAR_Y, UPDATE_BAR_WIDTH, UPDATE_BAR_HEIGHT, 0x2104);
   }
-  if (width > 0) tft.fillRect(UPDATE_BAR_X, UPDATE_BAR_Y, width, UPDATE_BAR_HEIGHT, tft.color565(0, 120, 140));
+  uint16_t color = state == 2 ? tft.color565(210, 30, 30) : state == 1 ? tft.color565(210, 120, 0) : tft.color565(0, 120, 140);
+  if (width > 0) tft.fillRect(UPDATE_BAR_X, UPDATE_BAR_Y, width, UPDATE_BAR_HEIGHT, color);
   drawnWidth = width;
 }
 
@@ -189,6 +210,7 @@ bool pushImageToTft(int16_t x, int16_t y, uint16_t w, uint16_t h, uint16_t *bitm
 void syncTime();
 void repaint();
 void updateData(boolean updateProgressBar);
+void scheduleRetry(unsigned long retryMs);
 
 
 
@@ -230,9 +252,9 @@ void loop(void) {
   // (not while a setting is being edited)
   bool editingSettings = currentScreen == SCREEN_SETTINGS || currentScreen == SCREEN_CONFIRM_CALIBRATION;
   unsigned long updateIntervalMs = appSettings.updateMinutes * 60UL * 1000UL;
-  if (currentScreen == SCREEN_NIGHT_CLOCK && lastTimeSyncMillis != 0 && lastUpdateMillis != 0) {
-    // the dark clock stays on: the data is refreshed without the start screen
-    if (millis() - lastUpdateMillis > updateIntervalMs) quietUpdate();
+  if (weatherLoaded && lastTimeSyncMillis != 0 && lastUpdateMillis != 0) {
+    // the data in memory stays on the screen: the update runs in the background and a failure keeps the old data
+    if (!editingSettings && millis() - lastUpdateMillis > updateIntervalMs) backgroundUpdate();
   } else if (lastTimeSyncMillis == 0 ||
       lastUpdateMillis == 0 ||
       (!editingSettings && (millis() - lastUpdateMillis) > updateIntervalMs)) {
@@ -252,6 +274,8 @@ void loop(void) {
   if (currentScreen == SCREEN_MAIN) {
     refreshClock();
     refreshUpdateBar();
+    // the data became (or stopped being) much too old: the description line changes
+    if (weatherDataStale() != staleShown) drawMainScreen();
   }
 
   // night clock: starts when the time is in the range and nothing was touched for a while, ends with the range
@@ -636,7 +660,28 @@ void drawCurrentWeather() {
     descriptionFontSize -= 2;
     ofr.setFontSize(descriptionFontSize);
   }
-  ofr.cdrawString(weatherDescriptionText, centerWidth, 95, TFT_YELLOW, TFT_BLACK);
+  uint16_t descriptionColor = TFT_YELLOW;
+  String staleText;
+  if (weatherDataStale()) {
+    // the requests keep failing: say how old the data is instead of the description
+    struct tm updated, today;
+    time_t nowTime = time(nullptr);
+    localtime_r(&lastSuccessTime, &updated);
+    localtime_r(&nowTime, &today);
+    char when[24];
+    strftime(when, sizeof(when), UI_TIME_FORMAT_NO_SECONDS, &updated);
+    staleText = DATA_FROM + " ";
+    if (updated.tm_yday != today.tm_yday || updated.tm_year != today.tm_year) {
+      char day[8];
+      snprintf(day, sizeof(day), "%02d.%02d ", updated.tm_mday, updated.tm_mon + 1);
+      staleText += day;
+    }
+    staleText += when;
+    weatherDescriptionText = staleText.c_str();
+    descriptionColor = tft.color565(255, 140, 0);
+    ofr.setFontSize(descriptionFontSize);
+  }
+  ofr.cdrawString(weatherDescriptionText, centerWidth, 95, descriptionColor, TFT_BLACK);
   refreshClock();
 
   // temperature incl. symbol, slightly shifted to the right to find better balance due to the ° symbol
@@ -1001,7 +1046,7 @@ void drawAboutScreen() {
   // device info
   String line = "IP " + WiFi.localIP().toString() + "   WiFi " + String(WiFi.RSSI()) + " dBm";
   ofr.cdrawString(line.c_str(), centerWidth, 372, TFT_WHITE, TFT_BLACK);
-  time_t updated = time(nullptr) - (millis() - lastUpdateMillis) / 1000;
+  time_t updated = lastSuccessTime;
   strftime(timestampBuffer, sizeof(timestampBuffer), UI_TIME_FORMAT_NO_SECONDS, localtime(&updated));
   line = ABOUT_LAST_UPDATE + ": " + timestampBuffer;
   ofr.cdrawString(line.c_str(), centerWidth, 392, TFT_WHITE, TFT_BLACK);
@@ -1331,7 +1376,7 @@ void drawDetailsScreen() {
   drawWrappedText(detailsSummary(), y + 10, tft.width() - 20, 20, TFT_YELLOW);
 
   // when the data was updated and when the next update is due
-  time_t updated = now - (millis() - lastUpdateMillis) / 1000;
+  time_t updated = lastSuccessTime;
   strftime(timestampBuffer, sizeof(timestampBuffer), UI_TIME_FORMAT_NO_SECONDS, localtime(&updated));
   String updateLine = DETAILS_UPDATED + " " + timestampBuffer + ", " + DETAILS_NEXT + " " + nextUpdateText();
   ofr.setFontSize(14);
@@ -2026,6 +2071,18 @@ void repaint() {
   ofr.cdrawString(VERSION, centerWidth, tft.height() - 30);
 
   drawProgress("Łączenie z WiFi...", 10);
+  if (WiFi.status() != WL_CONNECTED && weatherLoaded) {
+    // while running a lost connection is no reason for the portal: reconnect, or keep the old data and try again later
+    WiFi.begin();
+    unsigned long waitStart = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - waitStart < 15000) delay(100);
+    if (WiFi.status() != WL_CONNECTED) {
+      lastAttemptFailed = true;
+      scheduleRetry(60000UL);
+      drawMainScreen();
+      return;
+    }
+  }
   if (WiFi.status() != WL_CONNECTED) {
     bool firstRun = lastUpdateMillis == 0;
     if (firstRun) {
@@ -2041,7 +2098,7 @@ void repaint() {
       return;
     }
     if (!startWiFi(bootAction == BOOT_PORTAL, drawConfigPortalInfo)) {
-      drawProgress("WiFi failed, retrying...", 10);
+      drawProgress("Brak Wi-Fi, ponawiam...", 10);
       delay(5000);
       return;
     }
@@ -2050,7 +2107,7 @@ void repaint() {
   if (!isConfigComplete()) {
     startWiFi(true, drawConfigPortalInfo);
     if (!isConfigComplete()) {
-      drawProgress("Set API key and city", 10);
+      drawProgress("Podaj klucz API i miasto", 10);
       delay(5000);
       return;
     }
@@ -2067,15 +2124,19 @@ void repaint() {
     return;
   }
 
-  updateData(true);
-  if (currentWeather.observationTime == 0 || forecasts[0].observationTime == 0) {
+  if (!fetchWeather(true)) {
+    lastAttemptFailed = true;
+    if (weatherLoaded) {
+      // a request failed: the old data stays on the screen and the next try is soon
+      scheduleRetry(2 * 60000UL);
+      drawMainScreen();
+      return;
+    }
     // a request failed and there is no older data to show: try again instead of drawing zeros
     drawProgress("Błąd pobierania, ponawiam...", 70);
     delay(5000);
     return;
   }
-  // the history is kept in °C whatever the displayed units are
-  recordHistory(IS_METRIC ? currentWeather.temp : (currentWeather.temp - 32) / 1.8f, currentWeather.pressure);
 
   drawProgress("Gotowe", 100);
   lastUpdateMillis = millis();
@@ -2086,6 +2147,7 @@ void repaint() {
 void drawMainScreen() {
   unsigned long drawStart = millis();
   currentScreen = SCREEN_MAIN;
+  staleShown = weatherDataStale();
   tft.fillScreen(TFT_BLACK);
 
   refreshClock(true);
@@ -2136,26 +2198,57 @@ void updateData(boolean updateProgressBar) {
   updateAirQuality(currentWeather.lat, currentWeather.lon, cfg.apiKey);
 }
 
-// Refreshes the data while the night clock is shown, without the start screen that would light up the display. A failed
-// request leaves the old data in place and is tried again later.
-void quietUpdate() {
+// Moves the next update to retryMs from now (lastUpdateMillis is the schedule; 0 would mean a full repaint)
+void scheduleRetry(unsigned long retryMs) {
   unsigned long intervalMs = appSettings.updateMinutes * 60UL * 1000UL;
+  lastUpdateMillis = millis() - intervalMs + retryMs;
+  if (lastUpdateMillis == 0) lastUpdateMillis = 1;
+}
+
+// Downloads the weather. A failed request leaves the old data in place; returns true if the data is new.
+bool fetchWeather(bool showProgress) {
+  // static: the arrays are too big for the stack
+  static OpenWeatherMapCurrentData previousWeather;
+  static OpenWeatherMapForecastData previousForecasts[NUMBER_OF_FORECASTS];
+  if (weatherLoaded) {
+    previousWeather = currentWeather;
+    for (uint8_t i = 0; i < NUMBER_OF_FORECASTS; i++) previousForecasts[i] = forecasts[i];
+  }
+  // a failed request leaves the old values in place: only a new time stamp proves that the data came from the request
+  currentWeather.observationTime = 0;
+  for (uint8_t i = 0; i < NUMBER_OF_FORECASTS; i++) forecasts[i].observationTime = 0;
+
+  updateData(showProgress);
+  if (currentWeather.observationTime == 0 || forecasts[0].observationTime == 0) {
+    if (weatherLoaded) {
+      currentWeather = previousWeather;
+      for (uint8_t i = 0; i < NUMBER_OF_FORECASTS; i++) forecasts[i] = previousForecasts[i];
+    }
+    return false;
+  }
+  // the history is kept in °C whatever the displayed units are
+  recordHistory(IS_METRIC ? currentWeather.temp : (currentWeather.temp - 32) / 1.8f, currentWeather.pressure);
+  weatherLoaded = true;
+  lastSuccessMillis = millis();
+  lastSuccessTime = time(nullptr);
+  lastAttemptFailed = false;
+  return true;
+}
+
+// Refreshes the data without the start screen: the old data stays on the screen while it is loaded and when the request
+// fails (then the next try is soon). The main screen is drawn again with the new data.
+void backgroundUpdate() {
   if (WiFi.status() != WL_CONNECTED) {
     WiFi.reconnect();
-    lastUpdateMillis = millis() - intervalMs + 60000UL;
+    lastAttemptFailed = true;
+    scheduleRetry(60000UL);
     return;
   }
-  OpenWeatherMapCurrentData previousWeather = currentWeather;
-  OpenWeatherMapForecastData previousForecasts[NUMBER_OF_FORECASTS];
-  for (uint8_t i = 0; i < NUMBER_OF_FORECASTS; i++) previousForecasts[i] = forecasts[i];
-
-  updateData(false);
-  if (currentWeather.observationTime == 0 || forecasts[0].observationTime == 0) {
-    currentWeather = previousWeather;
-    for (uint8_t i = 0; i < NUMBER_OF_FORECASTS; i++) forecasts[i] = previousForecasts[i];
-    lastUpdateMillis = millis() - intervalMs + 5 * 60000UL;
-    return;
+  if (fetchWeather(false)) {
+    lastUpdateMillis = millis();
+    if (currentScreen == SCREEN_MAIN) drawMainScreen();
+  } else {
+    lastAttemptFailed = true;
+    scheduleRetry(2 * 60000UL);
   }
-  recordHistory(IS_METRIC ? currentWeather.temp : (currentWeather.temp - 32) / 1.8f, currentWeather.pressure);
-  lastUpdateMillis = millis();
 }

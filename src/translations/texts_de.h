@@ -130,6 +130,7 @@ const String DETAILS_IN = "in ";
 const String DETAILS_DAY = " Tag";
 const String DETAILS_DAYS = " Tagen";
 const String DETAILS_SOON = "gleich";
+const String DATA_FROM = "Daten von";
 const String DETAILS_UPDATED = "Aktualisiert";
 const String DETAILS_NEXT = "nächste";
 const String ABOUT_NEXT_UPDATE = "Nächste Aktualisierung";

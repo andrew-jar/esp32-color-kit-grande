@@ -129,6 +129,7 @@ const String DETAILS_IN = "in ";
 const String DETAILS_DAY = " day";
 const String DETAILS_DAYS = " days";
 const String DETAILS_SOON = "soon";
+const String DATA_FROM = "Data from";
 const String DETAILS_UPDATED = "Updated";
 const String DETAILS_NEXT = "next";
 const String ABOUT_NEXT_UPDATE = "Next update";
