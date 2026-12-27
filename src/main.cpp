@@ -1177,6 +1177,17 @@ time_t lastSolstice(bool december, time_t now) {
   return t;
 }
 
+// Noon of the local calendar day (optionally shifted by whole days), returned as UTC timestamp.
+time_t localNoonTimestamp(time_t now, int dayOffset = 0) {
+  struct tm local;
+  localtime_r(&now, &local);
+  local.tm_mday += dayOffset;
+  local.tm_hour = 12;
+  local.tm_min = 0;
+  local.tm_sec = 0;
+  return mktime(&local);
+}
+
 // Change of the pressure in the last 3 hours from the stored history, false if there is no sample around that time
 bool pressureChange3h(int &change) {
   time_t now = time(nullptr);
@@ -1337,7 +1348,8 @@ void drawDetailsScreen() {
 
   time_t now = time(nullptr);
   double lat = currentWeather.lat, lon = currentWeather.lon;
-  SunMoonCalc::Result today = SunMoonCalc(now, lat, lon).calculateSunAndMoonData();
+  time_t todayNoon = localNoonTimestamp(now);
+  SunMoonCalc::Result today = SunMoonCalc(todayNoon, lat, lon).calculateSunAndMoonData();
   long todaySeconds = sunDaySeconds(today);
   if (todaySeconds >= 0) {
     int minutes = (todaySeconds + 30) / 60;
@@ -1347,7 +1359,8 @@ void drawDetailsScreen() {
   }
   drawDetailsRow(y, DETAILS_DAY_LENGTH, text);
 
-  long yesterdaySeconds = sunDaySeconds(SunMoonCalc(now - 86400, lat, lon).calculateSunAndMoonData());
+  time_t yesterdayNoon = localNoonTimestamp(now, -1);
+  long yesterdaySeconds = sunDaySeconds(SunMoonCalc(yesterdayNoon, lat, lon).calculateSunAndMoonData());
   if (todaySeconds >= 0 && yesterdaySeconds >= 0) {
     long change = lround((todaySeconds - yesterdaySeconds) / 60.0);
     snprintf(text, sizeof(text), "%+ld min", change);
