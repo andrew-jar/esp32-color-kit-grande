@@ -74,6 +74,8 @@ int helpScroll = 0;
 const unsigned long NIGHT_CLOCK_WAKE_MS = 30000;
 unsigned long nightClockWakeUntil = 0;
 int nightClockLastMinute = -1;
+String nightClockTimeShown = "";
+String nightClockDateShown = "";
 
 // analog clock screen: what is drawn at the moment, so that the hands can be erased before they are drawn again
 const int16_t ANALOG_CENTER_Y = 185;
@@ -1920,6 +1922,8 @@ void drawNightClockScreen() {
   currentScreen = SCREEN_NIGHT_CLOCK;
   tft.fillScreen(TFT_BLACK);
   nightClockLastMinute = -1;
+  nightClockTimeShown = "";
+  nightClockDateShown = "";
   updateNightClock();
 }
 
@@ -1931,7 +1935,6 @@ void updateNightClock() {
   if (local.tm_min == nightClockLastMinute) return;
   nightClockLastMinute = local.tm_min;
 
-  tft.fillRect(0, 90, tft.width(), 250, TFT_BLACK);
   String timeText = getCurrentTimestamp(UI_TIME_FORMAT_NO_SECONDS);
   int fontSize = 112;
   ofr.setFontSize(fontSize);
@@ -1939,13 +1942,22 @@ void updateNightClock() {
     fontSize -= 4;
     ofr.setFontSize(fontSize);
   }
-  ofr.cdrawString(timeText.c_str(), centerWidth, 125, tft.color565(210, 210, 210), TFT_BLACK);
+  if (timeText != nightClockTimeShown) {
+    // Clear the full vertical extent of the big time digits to avoid ghost pixels at the bottom.
+    tft.fillRect(0, 80, tft.width(), 190, TFT_BLACK);
+    ofr.cdrawString(timeText.c_str(), centerWidth, 125, tft.color565(210, 210, 210), TFT_BLACK);
+    nightClockTimeShown = timeText;
+  }
 
   uint8_t weekday = getCurrentWeekday();
   if (weekday <= 6) {
     String dateText = String(WEEKDAYS[weekday]) + " " + getCurrentTimestamp(UI_DATE_FORMAT);
-    ofr.setFontSize(24);
-    ofr.cdrawString(dateText.c_str(), centerWidth, 290, tft.color565(120, 120, 120), TFT_BLACK);
+    if (dateText != nightClockDateShown) {
+      tft.fillRect(0, 270, tft.width(), 40, TFT_BLACK);
+      ofr.setFontSize(24);
+      ofr.cdrawString(dateText.c_str(), centerWidth, 290, tft.color565(120, 120, 120), TFT_BLACK);
+      nightClockDateShown = dateText;
+    }
   }
 }
 
