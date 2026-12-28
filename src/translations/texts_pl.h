@@ -51,6 +51,7 @@ const String SETTINGS_ON = "Wł.";
 const String SETTINGS_OFF = "Wył.";
 const String SETTINGS_RUN = "Uruchom";
 const String SETTINGS_OPEN = "Otwórz";
+const String SETTINGS_SAVE = "Zapisz";
 const String SETTINGS_BACK = "Wstecz";
 const String CALIBRATION_QUESTION = "Skalibrować dotyk?";
 const String CALIBRATION_INFO = "Dotkniesz czterech rogów";

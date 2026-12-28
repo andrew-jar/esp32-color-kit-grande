@@ -50,8 +50,8 @@ gdy chcesz zmienić dane:
 
 - **Ekran ustawień** (słońce i księżyc na ekranie głównym; zapisywane w pamięci urządzenia, przetrwają restart):
   - **jasność** – suwak: dotknij paska albo przeciągnij po nim palcem, 5 poziomów, zmienia się na bieżąco (tylko gdy w `platformio.ini` jest zdefiniowane `TFT_BL`),
-  - **przyciemnianie** – jasność spada do minimum między wybranymi godzinami; lewa połowa wiersza godziny zmniejsza, prawa zwiększa (też tylko z `TFT_BL`),
-  - **zegar nocny** – osobne godziny od–do, patrz niżej,
+  - **przyciemnianie** – jasność spada do minimum między wybranymi godzinami i minutami; dotknięcie wiersza otwiera edytor czasu `HH:MM` (strzałki góra/dół dla godzin i minut, też tylko z `TFT_BL`),
+  - **zegar nocny** – osobny czas od–do (`HH:MM`), patrz niżej,
   - **jednostki** – °C, m/s albo °F, mph; po powrocie pogoda jest pobierana ponownie, a historia jest zawsze przechowywana w °C,
   - **częstotliwość aktualizacji** pogody – 20, 30 lub 60 min,
   - **kalibracja dotyku** – tylko XPT2046, z pytaniem o potwierdzenie,
@@ -59,7 +59,7 @@ gdy chcesz zmienić dane:
   - **Gesty / Pomoc** – ostatni wiersz, lista gestów dotykowych na ekranie urządzenia.
   
   Gdy lista się nie mieści (np. przy włączonych godzinach), przewija się ją **szerokim paskiem przy prawej krawędzi**: dotknij go albo przeciągnij po nim palcem (jasny suwak pokazuje miejsce na liście). Dzięki temu przewijanie nie zmienia przypadkiem żadnego ustawienia. Na dole dwa przyciski: „Wstecz” wraca na ekran główny, a „O programie” otwiera informacje o programie.
-- **Zegar nocny:** w ustawionych godzinach (domyślnie 23–6), gdy przez 30 s nikt nie dotyka ekranu, ekran główny zamienia się w duży, biały zegar cyfrowy z datą na czarnym tle, bez pogody. Dotknięcie pokazuje zwykłe ekrany na 30 s (pierwsze dotknięcie tylko „budzi” ekran i niczego nie klika), potem zegar wraca sam, a poza zakresem godzin ekran wraca do normalnego trybu. Dane pogodowe i historia odświeżają się w tle bez ekranu startowego, więc wyświetlacz się nie rozświetla; przy błędzie zostają poprzednie dane. Przyciemnianie i zegar nocny działają niezależnie i można je łączyć.
+- **Zegar nocny:** w ustawionym przedziale czasu (domyślnie `23:00–06:00`), gdy przez 30 s nikt nie dotyka ekranu, ekran główny zamienia się w duży, biały zegar cyfrowy z datą na czarnym tle, bez pogody. Dotknięcie pokazuje zwykłe ekrany na 30 s (pierwsze dotknięcie tylko „budzi” ekran i niczego nie klika), potem zegar wraca sam, a poza zakresem czasu ekran wraca do normalnego trybu. Dane pogodowe i historia odświeżają się w tle bez ekranu startowego, więc wyświetlacz się nie rozświetla; przy błędzie zostają poprzednie dane. Przyciemnianie i zegar nocny działają niezależnie i można je łączyć.
 - **Jakość powietrza:** dotknięcie ikony pogody otwiera ekran z danymi z OpenWeatherMap Air Pollution API (ten sam klucz, lokalizacja z bieżącej pogody; dane modelowe, nie pomiar z czujnika): poziom ogólny w kolorze oraz paski ze skalą dla **PM2.5**, **PM10**, **NO2**, **O3** i **SO2** (µg/m³, biały znacznik pokazuje wartość). Poziom (od „Bardzo dobra” do „Bardzo zła”) wynika z najgorszego ze wskaźników według polskiej skali GIOŚ, a na jego podstawie ekran podpowiada, czy **wietrzyć** i czy iść na **spacer**. Dotknięcie górnej połowy otwiera „Szczegóły i astronomia”, dolnej wraca na ekran główny.
 - **Szczegóły i astronomia:** sekcja „Pogoda” (temperatura odczuwalna, wiatr z porywami, ciśnienie ze zmianą w ostatnich 3 h, widoczność i zachmurzenie, punkt rosy), sekcja „Słońce i Księżyc” (długość dnia, zmiana od wczoraj i od najkrótszego/najdłuższego dnia, faza i oświetlenie Księżyca, dni do najbliższej pełni i nowiu) oraz jednozdaniowe podsumowanie (np. silne porywy, odczuwalnie znacznie zimniej) i, na dole, godzinę ostatniej aktualizacji oraz czas do następnej. Wartości są liczone z danych OpenWeatherMap i z historii ciśnienia; porywy wiatru dodaje łatka biblioteki (`patch_libs.py`). Dotknięcie górnej połowy wraca do jakości powietrza, dolnej na ekran główny.
 - **Gesty / Pomoc:** przewijana lista (pasek po prawej, jak w ustawieniach) w czterech grupach: ekran główny, wykresy i kalendarz, ustawienia i listy, przytrzymanie oraz objaśnienie symboli ekranu jakości powietrza (PM2.5, PM10, NO2, O3, SO2). Dotknięcie poza paskiem wraca do ustawień. Dzięki temu nie trzeba pamiętać gestów z tego opisu.
@@ -103,7 +103,7 @@ Zegar nocny (w ustawionych godzinach, po 30 s bez dotyku):
 
 <img height="600" alt="zegar nocny" src="docs/zegar_nocny.jpg" />
 
-#### Najnowsze zmiany (v1.2.2 → v1.5.0)
+#### Najnowsze zmiany (v1.2.2 → v1.9.0)
 - **1.3.0** – ekran „Gesty / Pomoc” w ustawieniach oraz przewijanie listy ustawień.
 - **1.3.1** – podpowiedzi przy przytrzymaniu BOOT: po 2 s „Puść = portal Wi‑Fi”, po 5 s „Puść = kalibracja dotyku”.
 - **1.3.2** – ekran pomocy w grupach, podpowiedzi BOOT także zaraz po starcie (można wtedy od razu uruchomić kalibrację), polskie komunikaty startowe i podpowiedź przytrzymania.
@@ -116,6 +116,7 @@ Zegar nocny (w ustawionych godzinach, po 30 s bez dotyku):
 - **1.7.1** – cienka kreska przy dolnym brzegu ekranu głównego rośnie od lewej do prawej aż do następnej aktualizacji pogody; czas ostatniej i następnej aktualizacji w „Szczegółach” i w „O programie”.
 - **1.8.0** – lepsza obsługa braku pogody: aktualizacje w tle ze starymi danymi na ekranie, kolor kreski pokazuje błąd, „Dane z …” zamiast opisu przy bardzo starych danych, ponowne łączenie z Wi‑Fi bez portalu w trakcie pracy, trzy próby połączenia po starcie.
 - **1.8.1** – poprawka: nieudane pobranie (np. router już działa, ale internet jeszcze nie) nie jest już uznawane za udane i nie zapisuje starych danych do historii.
+- **1.9.0** – edytor czasu `HH:MM` dla „Przyciemnij od/do” i „Zegar od/do” (strzałki góra/dół dla godzin i minut), zakresy przyciemniania i zegara nocnego działają teraz z dokładnością do minut; odświeżony wygląd ekranu edytora.
 
 ### 4) Obsługa dotyku (FT6236 i XPT2046)
 Typ dotyku wybiera się raz w pliku `src/settings.h` (to ustawienie kompilacji, nie zmienia się razem z siecią Wi‑Fi):

@@ -53,7 +53,8 @@ bool lastAttemptFailed = false;
 bool staleShown = false;
 // which screen is shown
 enum Screen { SCREEN_MAIN, SCREEN_FORECAST, SCREEN_HISTORY, SCREEN_CALENDAR, SCREEN_ABOUT, SCREEN_ANALOG,
-              SCREEN_SETTINGS, SCREEN_CONFIRM_CALIBRATION, SCREEN_HELP, SCREEN_NIGHT_CLOCK, SCREEN_AIR, SCREEN_DETAILS };
+              SCREEN_SETTINGS, SCREEN_CONFIRM_CALIBRATION, SCREEN_HELP, SCREEN_NIGHT_CLOCK, SCREEN_AIR, SCREEN_DETAILS,
+              SCREEN_TIME_EDITOR };
 Screen currentScreen = SCREEN_MAIN;
 // set when a setting needs fresh data (units): the weather is reloaded when the settings screen is left
 bool settingsRefreshNeeded = false;
@@ -64,6 +65,16 @@ int calendarMonthOffset = 0;
 // settings screen: height of a row and the first row shown (the list scrolls when it does not fit)
 const int16_t SETTINGS_ROW_HEIGHT = 46;
 int settingsScroll = 0;
+enum TimeSettingTarget {
+  TIME_SETTING_NONE,
+  TIME_SETTING_NIGHT_FROM,
+  TIME_SETTING_NIGHT_TO,
+  TIME_SETTING_CLOCK_FROM,
+  TIME_SETTING_CLOCK_TO
+};
+TimeSettingTarget timeSettingTarget = TIME_SETTING_NONE;
+uint8_t timeSettingHour = 0;
+uint8_t timeSettingMinute = 0;
 // scrolling lists (settings, help): a wide strip at the right edge is the scroll bar, touching or dragging it scrolls;
 // nothing else scrolls, so a row is never changed by accident. The content ends left of the strip.
 const int16_t SCROLL_STRIP_X = 286;
@@ -139,6 +150,8 @@ void handleHelpDrag(uint16_t x, uint16_t y);
 void drawCalibrationConfirmScreen();
 void handleSettingsTap(uint16_t x, uint16_t y);
 void handleSettingsDrag(uint16_t x, uint16_t y);
+void drawTimeEditorScreen();
+void handleTimeEditorTap(uint16_t x, uint16_t y);
 void handleCalibrationConfirmTap(uint16_t x, uint16_t y);
 void applyBacklight();
 void drawLineChart(int16_t top, const char *title, const uint32_t *times, const float *values, uint16_t count,
@@ -391,26 +404,30 @@ void checkConfigButton() {
 // The five brightness levels as the duty cycle (0-255) of the backlight PWM; level 4 is the former fixed brightness.
 const uint8_t BRIGHTNESS_DUTY[] = {20, 60, 110, 200, 255};
 
-// True while the local time is between the two hours (the range may pass midnight).
-bool localHourInRange(uint8_t from, uint8_t to) {
-  if (from == to) return false;
+// True while the local time is between the two times (the range may pass midnight).
+bool localTimeInRange(uint8_t fromHour, uint8_t fromMinute, uint8_t toHour, uint8_t toMinute) {
   time_t now = time(nullptr);
   if (!historyTimeIsValid(now)) return false;
   struct tm local;
   localtime_r(&now, &local);
-  uint8_t hour = local.tm_hour;
-  if (from < to) return hour >= from && hour < to;
-  return hour >= from || hour < to;
+  uint16_t nowMinutes = local.tm_hour * 60 + local.tm_min;
+  uint16_t from = fromHour * 60 + fromMinute;
+  uint16_t to = toHour * 60 + toMinute;
+  if (from == to) return false;
+  if (from < to) return nowMinutes >= from && nowMinutes < to;
+  return nowMinutes >= from || nowMinutes < to;
 }
 
 // True while the night mode is on and the local time is between nightFrom and nightTo.
 bool nightModeActive() {
-  return appSettings.nightMode && localHourInRange(appSettings.nightFrom, appSettings.nightTo);
+  return appSettings.nightMode &&
+         localTimeInRange(appSettings.nightFrom, appSettings.nightFromMinute, appSettings.nightTo, appSettings.nightToMinute);
 }
 
 // True while the night clock is on and the local time is between clockFrom and clockTo.
 bool nightClockActive() {
-  return appSettings.nightClock && localHourInRange(appSettings.clockFrom, appSettings.clockTo);
+  return appSettings.nightClock &&
+         localTimeInRange(appSettings.clockFrom, appSettings.clockFromMinute, appSettings.clockTo, appSettings.clockToMinute);
 }
 
 // Sets the backlight from the brightness setting (the lowest level at night). Without a backlight pin the display
@@ -465,7 +482,7 @@ void checkTouch() {
       hintShown = false;
       openConfigPortal();
     } else if (held > TOUCH_TAP_MAX_MS && !hintShown && lastUpdateMillis != 0 && currentScreen != SCREEN_SETTINGS &&
-               currentScreen != SCREEN_HELP) {
+               currentScreen != SCREEN_HELP && currentScreen != SCREEN_TIME_EDITOR) {
       // too long for a tap: tell that holding opens the settings
       hintShown = true;
       ofr.setFontSize(16);
@@ -489,6 +506,7 @@ void checkTouch() {
     else if (currentScreen == SCREEN_ANALOG) drawAnalogClockScreen();
     else if (currentScreen == SCREEN_SETTINGS) drawSettingsScreen();
     else if (currentScreen == SCREEN_HELP) drawHelpScreen();
+    else if (currentScreen == SCREEN_TIME_EDITOR) drawTimeEditorScreen();
     else if (currentScreen == SCREEN_NIGHT_CLOCK) drawNightClockScreen();
     else if (currentScreen == SCREEN_AIR) drawAirScreen();
     else if (currentScreen == SCREEN_DETAILS) drawDetailsScreen();
@@ -521,6 +539,8 @@ void checkTouch() {
     if (lastTouchX < SCROLL_STRIP_X) drawSettingsScreen();
   } else if (currentScreen == SCREEN_SETTINGS) {
     handleSettingsTap(lastTouchX, lastTouchY);
+  } else if (currentScreen == SCREEN_TIME_EDITOR) {
+    handleTimeEditorTap(lastTouchX, lastTouchY);
   } else if (currentScreen == SCREEN_CONFIRM_CALIBRATION) {
     handleCalibrationConfirmTap(lastTouchX, lastTouchY);
   } else if (currentScreen == SCREEN_ANALOG) {
@@ -1499,7 +1519,8 @@ void drawSettingsScreen() {
       case ROW_NIGHT_TO: {
         bool from = rows[i] == ROW_NIGHT_FROM;
         char hourText[16];
-        snprintf(hourText, sizeof(hourText), "< %02d:00 >", from ? appSettings.nightFrom : appSettings.nightTo);
+        snprintf(hourText, sizeof(hourText), "< %02d:%02d >", from ? appSettings.nightFrom : appSettings.nightTo,
+                 from ? appSettings.nightFromMinute : appSettings.nightToMinute);
         label = from ? SETTINGS_NIGHT_FROM : SETTINGS_NIGHT_TO;
         value = hourText;
         break;
@@ -1513,7 +1534,8 @@ void drawSettingsScreen() {
       case ROW_CLOCK_TO: {
         bool from = rows[i] == ROW_CLOCK_FROM;
         char hourText[16];
-        snprintf(hourText, sizeof(hourText), "< %02d:00 >", from ? appSettings.clockFrom : appSettings.clockTo);
+        snprintf(hourText, sizeof(hourText), "< %02d:%02d >", from ? appSettings.clockFrom : appSettings.clockTo,
+                 from ? appSettings.clockFromMinute : appSettings.clockToMinute);
         label = from ? SETTINGS_CLOCK_FROM : SETTINGS_CLOCK_TO;
         value = hourText;
         break;
@@ -1639,20 +1661,31 @@ void handleSettingsTap(uint16_t x, uint16_t y) {
       appSettings.nightMode = !appSettings.nightMode;
       break;
     case ROW_NIGHT_FROM:
-      // left half of the row = earlier, right half = later
-      appSettings.nightFrom = (appSettings.nightFrom + (x < centerWidth ? 23 : 1)) % 24;
+      timeSettingTarget = TIME_SETTING_NIGHT_FROM;
+      timeSettingHour = appSettings.nightFrom;
+      timeSettingMinute = appSettings.nightFromMinute;
+      drawTimeEditorScreen();
       break;
     case ROW_NIGHT_TO:
-      appSettings.nightTo = (appSettings.nightTo + (x < centerWidth ? 23 : 1)) % 24;
+      timeSettingTarget = TIME_SETTING_NIGHT_TO;
+      timeSettingHour = appSettings.nightTo;
+      timeSettingMinute = appSettings.nightToMinute;
+      drawTimeEditorScreen();
       break;
     case ROW_CLOCK_MODE:
       appSettings.nightClock = !appSettings.nightClock;
       break;
     case ROW_CLOCK_FROM:
-      appSettings.clockFrom = (appSettings.clockFrom + (x < centerWidth ? 23 : 1)) % 24;
+      timeSettingTarget = TIME_SETTING_CLOCK_FROM;
+      timeSettingHour = appSettings.clockFrom;
+      timeSettingMinute = appSettings.clockFromMinute;
+      drawTimeEditorScreen();
       break;
     case ROW_CLOCK_TO:
-      appSettings.clockTo = (appSettings.clockTo + (x < centerWidth ? 23 : 1)) % 24;
+      timeSettingTarget = TIME_SETTING_CLOCK_TO;
+      timeSettingHour = appSettings.clockTo;
+      timeSettingMinute = appSettings.clockToMinute;
+      drawTimeEditorScreen();
       break;
     case ROW_UNITS:
       appSettings.metric = !appSettings.metric;
@@ -1679,9 +1712,118 @@ void handleSettingsTap(uint16_t x, uint16_t y) {
       drawHelpScreen();
       return;
   }
-  saveAppSettings();
-  applyBacklight();
-  drawSettingsScreen();
+  if (currentScreen == SCREEN_SETTINGS) {
+    saveAppSettings();
+    applyBacklight();
+    drawSettingsScreen();
+  }
+}
+
+const int16_t TIME_EDITOR_HOUR_X = 120;
+const int16_t TIME_EDITOR_MINUTE_X = 200;
+const int16_t TIME_EDITOR_TIME_Y = 196;
+const int16_t TIME_EDITOR_UP_Y = 176;
+const int16_t TIME_EDITOR_DOWN_Y = 270;
+const int16_t TIME_EDITOR_TRIANGLE_SIZE = 12;
+
+String timeSettingLabel() {
+  switch (timeSettingTarget) {
+    case TIME_SETTING_NIGHT_FROM:
+      return SETTINGS_NIGHT_FROM;
+    case TIME_SETTING_NIGHT_TO:
+      return SETTINGS_NIGHT_TO;
+    case TIME_SETTING_CLOCK_FROM:
+      return SETTINGS_CLOCK_FROM;
+    case TIME_SETTING_CLOCK_TO:
+      return SETTINGS_CLOCK_TO;
+    default:
+      return SETTINGS_TITLE;
+  }
+}
+
+void drawTimeEditorTriangle(int16_t cx, int16_t cy, bool up) {
+  if (up) {
+    tft.fillTriangle(cx, cy - TIME_EDITOR_TRIANGLE_SIZE, cx - TIME_EDITOR_TRIANGLE_SIZE, cy + TIME_EDITOR_TRIANGLE_SIZE,
+                     cx + TIME_EDITOR_TRIANGLE_SIZE, cy + TIME_EDITOR_TRIANGLE_SIZE, TFT_LIGHTGREY);
+    tft.fillTriangle(cx, cy - 5, cx - 7, cy + 7, cx + 7, cy + 7, TFT_BLACK);
+  } else {
+    tft.fillTriangle(cx, cy + TIME_EDITOR_TRIANGLE_SIZE, cx - TIME_EDITOR_TRIANGLE_SIZE, cy - TIME_EDITOR_TRIANGLE_SIZE,
+                     cx + TIME_EDITOR_TRIANGLE_SIZE, cy - TIME_EDITOR_TRIANGLE_SIZE, TFT_LIGHTGREY);
+    tft.fillTriangle(cx, cy + 5, cx - 7, cy - 7, cx + 7, cy - 7, TFT_BLACK);
+  }
+}
+
+void drawTimeEditorScreen() {
+  currentScreen = SCREEN_TIME_EDITOR;
+  tft.fillScreen(TFT_BLACK);
+  ofr.setFontSize(24);
+  ofr.cdrawString(timeSettingLabel().c_str(), centerWidth, 20, TFT_YELLOW, TFT_BLACK);
+  tft.drawFastHLine(34, 52, tft.width() - 68, 0x4228);
+  tft.drawRoundRect(52, 118, 216, 186, 12, 0x4228);
+
+  drawTimeEditorTriangle(TIME_EDITOR_HOUR_X, TIME_EDITOR_UP_Y, true);
+  drawTimeEditorTriangle(TIME_EDITOR_MINUTE_X, TIME_EDITOR_UP_Y, true);
+  drawTimeEditorTriangle(TIME_EDITOR_HOUR_X, TIME_EDITOR_DOWN_Y, false);
+  drawTimeEditorTriangle(TIME_EDITOR_MINUTE_X, TIME_EDITOR_DOWN_Y, false);
+
+  char timeText[8];
+  snprintf(timeText, sizeof(timeText), "%02d:%02d", timeSettingHour, timeSettingMinute);
+  ofr.setFontSize(46);
+  ofr.cdrawString(timeText, centerWidth, TIME_EDITOR_TIME_Y, TFT_CYAN, TFT_BLACK);
+
+  tft.drawRoundRect(20, 432, 130, 38, 8, TFT_LIGHTGREY);
+  tft.drawRoundRect(170, 432, 130, 38, 8, TFT_GREEN);
+  ofr.setFontSize(20);
+  ofr.cdrawString(SETTINGS_BACK.c_str(), 85, 440, TFT_LIGHTGREY, TFT_BLACK);
+  ofr.cdrawString(SETTINGS_SAVE.c_str(), 235, 440, TFT_GREEN, TFT_BLACK);
+}
+
+void applyTimeEditorSetting() {
+  switch (timeSettingTarget) {
+    case TIME_SETTING_NIGHT_FROM:
+      appSettings.nightFrom = timeSettingHour;
+      appSettings.nightFromMinute = timeSettingMinute;
+      break;
+    case TIME_SETTING_NIGHT_TO:
+      appSettings.nightTo = timeSettingHour;
+      appSettings.nightToMinute = timeSettingMinute;
+      break;
+    case TIME_SETTING_CLOCK_FROM:
+      appSettings.clockFrom = timeSettingHour;
+      appSettings.clockFromMinute = timeSettingMinute;
+      break;
+    case TIME_SETTING_CLOCK_TO:
+      appSettings.clockTo = timeSettingHour;
+      appSettings.clockToMinute = timeSettingMinute;
+      break;
+    default:
+      break;
+  }
+}
+
+void handleTimeEditorTap(uint16_t x, uint16_t y) {
+  if (y >= SETTINGS_FOOTER_Y) {
+    if (x >= centerWidth) {
+      applyTimeEditorSetting();
+      saveAppSettings();
+      applyBacklight();
+    }
+    drawSettingsScreen();
+    return;
+  }
+
+  bool hourColumn = x < centerWidth;
+  if (y >= TIME_EDITOR_UP_Y - 22 && y <= TIME_EDITOR_UP_Y + 22) {
+    if (hourColumn) timeSettingHour = (timeSettingHour + 1) % 24;
+    else timeSettingMinute = (timeSettingMinute + 1) % 60;
+    drawTimeEditorScreen();
+    return;
+  }
+  if (y >= TIME_EDITOR_DOWN_Y - 22 && y <= TIME_EDITOR_DOWN_Y + 22) {
+    if (hourColumn) timeSettingHour = (timeSettingHour + 23) % 24;
+    else timeSettingMinute = (timeSettingMinute + 59) % 60;
+    drawTimeEditorScreen();
+  }
 }
 
 // Gestures and symbols in groups: HELP_TEXT holds pairs; a pair with an empty second text is a group heading, otherwise

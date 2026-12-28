@@ -52,6 +52,7 @@ const String SETTINGS_ON = "An";
 const String SETTINGS_OFF = "Aus";
 const String SETTINGS_RUN = "Starten";
 const String SETTINGS_OPEN = "Öffnen";
+const String SETTINGS_SAVE = "Speichern";
 const String SETTINGS_BACK = "Zurück";
 const String CALIBRATION_QUESTION = "Touch kalibrieren?";
 const String CALIBRATION_INFO = "Vier Ecken berühren";

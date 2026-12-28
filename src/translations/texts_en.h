@@ -51,6 +51,7 @@ const String SETTINGS_ON = "On";
 const String SETTINGS_OFF = "Off";
 const String SETTINGS_RUN = "Run";
 const String SETTINGS_OPEN = "Open";
+const String SETTINGS_SAVE = "Save";
 const String SETTINGS_BACK = "Back";
 const String CALIBRATION_QUESTION = "Calibrate touch?";
 const String CALIBRATION_INFO = "You will touch four corners";
