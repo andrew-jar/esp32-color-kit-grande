@@ -87,6 +87,10 @@ Ekran ustawień (pole ze słońcem i księżycem):
 
 <img height="600" alt="ustawienia" src="docs/ustawienia.jpg" />
 
+Edytor czasu `HH:MM` (np. „Zegar od”, strzałki góra/dół dla godzin i minut):
+
+<img height="600" alt="ustawienia – zegar od" src="docs/ustawienia_zegar_od.jpg" />
+
 Ekran „Gesty / Pomoc” (ostatni wiersz ustawień):
 
 <img height="600" alt="gesty i pomoc" src="docs/pomoc.jpg" />
