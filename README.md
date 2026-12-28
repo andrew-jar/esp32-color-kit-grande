@@ -1,12 +1,58 @@
+# ESP32 Weather Station Touch
 
+Dotykowa stacja pogodowa na ESP32 z kolorowym wyświetlaczem 3,5" (ILI9488). Pokazuje zegar z datą, bieżącą pogodę, prognozę, jakość powietrza, kalendarz z imieninami i świętami, zegar analogowy i zegar nocny. Wi‑Fi, klucz API OpenWeatherMap i lokalizację ustawia się w portalu konfiguracyjnym na urządzeniu, bez edycji kodu.
 
-# ESP32 Weather Station Touch – opis zmian względem oryginału
+Projekt bazuje na oryginalnym repozytorium ThingPulse (`esp32-weather-station-touch`), ale został dostosowany pod wygodniejszą konfigurację, polskie realia i codzienne użycie.
 
-Ten projekt bazuje na oryginalnym repozytorium ThingPulse (`esp32-weather-station-touch`), ale został dostosowany pod wygodniejszą konfigurację, polskie realia i codzienne użycie bez edycji kodu.
+<img height="400" alt="ekran główny" src="https://github.com/user-attachments/assets/aa2769f7-0438-4d12-9646-dc85d3ba7035" />
+<img height="400" alt="prognoza" src="docs/prognoza.jpg" />
+<img height="400" alt="zegar nocny" src="docs/zegar_nocny.jpg" />
 
 > Zdjęcia ekranów używane w tym opisie znajdują się w katalogu [`docs/`](docs/).
 
-## Co zostało zmienione
+## Funkcje
+- bieżąca pogoda i prognoza 4‑dniowa z OpenWeatherMap, wykresy prognozy temperatury i ciśnienia oraz historia ostatnich 3 dni (zapisywana w pamięci flash),
+- jakość powietrza (PM2.5, PM10, NO2, O3, SO2) z podpowiedzią, czy wietrzyć i iść na spacer,
+- „Szczegóły i astronomia”: temperatura odczuwalna, porywy wiatru, długość dnia, faza Księżyca,
+- kalendarz z polskimi świętami i imieninami, zegar analogowy, zegar nocny i przyciemnianie o ustawionych godzinach,
+- ekran ustawień i pomocy z listą gestów na samym urządzeniu,
+- wersje językowe PL / EN / DE (`LANGUAGE_*` w `settings.h`),
+- obudowa do wydruku 3D (katalog [`case/`](case/)).
+
+## Sprzęt
+- ESP32 (płytka `esp-wrover-kit` z PSRAM) i wyświetlacz ILI9488 3,5" SPI,
+- dotyk pojemnościowy FT6236 (zestaw ThingPulse Color Kit Grande) albo rezystancyjny XPT2046, patrz sekcja „Obsługa dotyku”,
+- własne darmowe konto i klucz API [OpenWeatherMap](https://docs.thingpulse.com/how-tos/openweathermap-key/).
+
+## Szybki start
+
+### Wariant A: gotowe pliki (bez kompilacji)
+Z zakładki [Releases](https://github.com/andrew-jar/esp32-color-kit-grande/releases) pobierz pliki wydania: `bootloader.bin`, `partitions.bin`, `boot_app0.bin`, `firmware.bin`, `littlefs.bin` (grafiki), `esptool.exe` oraz `flash.bat` i zapisz je w jednym katalogu. Uwaga: `firmware.bin` jest zbudowany dla jednego typu dotyku (patrz opis wydania), a przy innym dotyku trzeba skompilować program samodzielnie (wariant B).
+
+1. Podłącz ESP32 kablem USB i uruchom `flash.bat` (albo `flash.bat COM3`, gdy trzeba wskazać port). Skrypt używa `esptool.exe` z tego samego katalogu, a gdy go nie ma, szuka `esptool` w systemie (`pip install esptool`). Jeśli zawiesi się na „Connecting...”, przytrzymaj przycisk BOOT.
+2. Dalej przejdź do kroku 4 poniżej (portal Wi‑Fi).
+
+Skrypt wgrywa pliki pod te adresy (to samo możesz zrobić ręcznie przez `esptool`):
+
+| Adres | Plik |
+|---|---|
+| `0x1000` | `bootloader.bin` |
+| `0x8000` | `partitions.bin` |
+| `0xe000` | `boot_app0.bin` |
+| `0x10000` | `firmware.bin` |
+| `0x210000` | `littlefs.bin` |
+
+Zapisane dane Wi‑Fi, klucz API i kalibracja dotyku (pamięć NVS pod `0x9000`) przy aktualizacji zostają, ale `littlefs.bin` kasuje zapisaną historię pogody.
+
+### Wariant B: kompilacja ze źródeł
+1. Sklonuj repozytorium i otwórz je w VS Code z rozszerzeniem PlatformIO (środowisko `thingpulse-color-kit-grande`).
+2. W `src/settings.h` ustaw typ dotyku: `TOUCH_TYPE` (`TOUCH_FT6236`, `TOUCH_XPT2046` albo `TOUCH_NONE`) oraz język (`LANGUAGE_PL` / `LANGUAGE_EN` / `LANGUAGE_DE`). W razie potrzeby zmień też `TIMEZONE` i `DISPLAYED_LOCATION_NAME`. Piny wyświetlacza są w `platformio.ini`.
+3. Wgraj program (**Upload**) oraz system plików z grafikami z katalogu `data/` (**Upload Filesystem Image**). Biblioteka pogodowa jest łatana automatycznie podczas kompilacji ([`patch_libs.py`](patch_libs.py)). Uwaga: „Upload Filesystem Image” kasuje zapisaną historię pogody.
+4. Przy pierwszym uruchomieniu (brak zapisanej sieci) urządzenie otworzy portal: połącz się z siecią `ESP-METEO-SETUP` (hasło `meteo1234`, zmienisz je w `settings.h`), otwórz `http://192.168.4.1` i wpisz dane Wi‑Fi, klucz API OpenWeatherMap oraz miasto (np. `Bytom,PL`) lub ID miasta.
+5. Przy dotyku XPT2046 ekran poprosi o kalibrację: dotknij zaznaczonych rogów.
+6. Portal otworzysz później przytrzymaniem przycisku BOOT (2 s) lub ekranu (5 s), albo z ustawień („Wi‑Fi i klucz API”).
+
+## Co zostało zmienione względem oryginału
 
 ### 1) Konfiguracja przeniesiona z kodu do pamięci urządzenia
 - Usunięto konieczność wpisywania SSID/hasła Wi‑Fi oraz API key OpenWeatherMap bezpośrednio w plikach źródłowych.
@@ -19,12 +65,7 @@ Ten projekt bazuje na oryginalnym repozytorium ThingPulse (`esp32-weather-statio
   - klucz API OpenWeatherMap,
   - lokalizację (nazwa miasta lub ID miasta OpenWeatherMap).
 
-
-<img width="356" height="600" alt="20261210_092717" src="https://github.com/user-attachments/assets/aa2769f7-0438-4d12-9646-dc85d3ba7035" />
-
-
-
-gdy chcesz zmienić dane:
+Gdy chcesz zmienić dane:
 
 <img height="600" alt="start wifi" src="docs/start_wifi.jpg" />
 
@@ -131,7 +172,7 @@ Typ dotyku wybiera się raz w pliku `src/settings.h` (to ustawienie kompilacji, 
 
 | Wartość | Opis |
 |---|---|
-| `TOUCH_FT6236` | domyślnie, dotyk pojemnościowy na I2C (oryginalny zestaw ThingPulse Color Kit Grande) |
+| `TOUCH_FT6236` | dotyk pojemnościowy na I2C (oryginalny zestaw ThingPulse Color Kit Grande) |
 | `TOUCH_XPT2046` | dotyk rezystancyjny na SPI (np. moduł ILI9488 3.5" z dotykiem) |
 | `TOUCH_NONE` | bez dotyku, portal ustawień otwiera się tylko przyciskiem BOOT |
 
@@ -179,7 +220,7 @@ Piny SDA/SCL (GPIO23/22) dotyczą wyłącznie FT6236.
 - Zmieniono część wersji bibliotek/platformy w `platformio.ini`.
 - Naprawiono GitHub Actions (CI): runner `ubuntu-24.04`, Python 3.11, nowsze wersje akcji oraz biblioteka `ESP8266 Weather Station` w wersji `~2.3.0`.
 - Dodano rekomendacje rozszerzeń VS Code oraz opcjonalne pliki pomocnicze (`.optional`).
-- Naprawiono restartowanie urządzenia przy słabym sygnale Wi‑Fi: biblioteka pogodowa restartowała ESP, gdy odpowiedź serwera trwała dłużej niż 10 s. Skrypt `patch_libs.py` (uruchamiany automatycznie przy kompilacji) zamienia restart na porzucenie odpowiedzi i wydłuża limit do 30 s.
+- Naprawiono restartowanie urządzenia przy słabym sygnale Wi‑Fi: biblioteka pogodowa restartowała ESP, gdy odpowiedź serwera trwała dłużej niż 10 s. Skrypt [`patch_libs.py`](patch_libs.py) jest podpięty w `platformio.ini` (`extra_scripts = pre:patch_libs.py`) i **przy każdej kompilacji automatycznie łata bibliotekę** pogodową w `.pio/libdeps` (bez ręcznych kroków; zmiany nie trafiają do repozytorium, a po ponownym pobraniu biblioteki łatka nakłada się od nowa). Zamienia `ESP.restart()` na porzucenie odpowiedzi, wydłuża limit do 30 s i dodaje porywy wiatru (`windGust`).
 - Naprawiono awarię zegara, gdy czas z NTP nie jest jeszcze dostępny (np. brak odpowiedzi serwera przy starcie).
 - Uporządkowano część plików tłumaczeń (usunięto nieużywane warianty).
 
