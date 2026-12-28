@@ -27,10 +27,11 @@ Projekt bazuje na oryginalnym repozytorium ThingPulse (`esp32-weather-station-to
 ## Szybki start
 
 ### Wariant A: gotowe pliki (bez kompilacji)
-Z zakładki [Releases](https://github.com/andrew-jar/esp32-color-kit-grande/releases) pobierz pliki wydania: `bootloader.bin`, `partitions.bin`, `boot_app0.bin`, `firmware.bin`, `littlefs.bin` (grafiki), `esptool.exe` oraz `flash.bat` i zapisz je w jednym katalogu. Uwaga: `firmware.bin` jest zbudowany dla jednego typu dotyku (patrz opis wydania), a przy innym dotyku trzeba skompilować program samodzielnie (wariant B).
+Z zakładki [Releases](https://github.com/andrew-jar/esp32-color-kit-grande/releases) pobierz pliki wydania: `bootloader.bin`, `partitions.bin`, `boot_app0.bin`, `firmware.bin`, `littlefs.bin` (grafiki) oraz `flash.bat`. Uwaga: `firmware.bin` jest zbudowany dla jednego typu dotyku (patrz opis wydania), a przy innym dotyku trzeba skompilować program samodzielnie (wariant B).
 
-1. Podłącz ESP32 kablem USB i uruchom `flash.bat` (albo `flash.bat COM3`, gdy trzeba wskazać port). Skrypt używa `esptool.exe` z tego samego katalogu, a gdy go nie ma, szuka `esptool` w systemie (`pip install esptool`). Jeśli zawiesi się na „Connecting...”, przytrzymaj przycisk BOOT.
-2. Dalej przejdź do kroku 4 poniżej (portal Wi‑Fi).
+1. Zainstaluj Pythona i esptool: `pip install esptool`.
+2. Podłącz ESP32 kablem USB i uruchom `flash.bat` (albo `flash.bat COM3`, gdy trzeba wskazać port). Jeśli skrypt zawiesi się na „Connecting...”, przytrzymaj przycisk BOOT.
+3. Dalej przejdź do kroku 4 poniżej (portal Wi‑Fi).
 
 Skrypt wgrywa pliki pod te adresy (to samo możesz zrobić ręcznie przez `esptool`):
 
