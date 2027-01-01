@@ -5,6 +5,7 @@ Dotykowa stacja pogodowa na ESP32 z kolorowym wyświetlaczem 3,5" (ILI9488). Pok
 Projekt bazuje na oryginalnym repozytorium ThingPulse (`esp32-weather-station-touch`), ale został dostosowany pod wygodniejszą konfigurację, polskie realia i codzienne użycie.
 
 <img height="400" alt="ekran główny" src="https://github.com/user-attachments/assets/aa2769f7-0438-4d12-9646-dc85d3ba7035" />
+<img height="400" alt="menu" src="docs/menu.jpg" />
 <img height="400" alt="prognoza" src="docs/prognoza.jpg" />
 <img height="400" alt="zegar nocny" src="docs/zegar_nocny.jpg" />
 
@@ -15,7 +16,8 @@ Projekt bazuje na oryginalnym repozytorium ThingPulse (`esp32-weather-station-to
 - jakość powietrza (PM2.5, PM10, NO2, O3, SO2) z podpowiedzią, czy wietrzyć i iść na spacer,
 - „Szczegóły i astronomia”: temperatura odczuwalna, porywy wiatru, długość dnia, faza Księżyca,
 - kalendarz z polskimi świętami i imieninami, zegar analogowy, zegar nocny i przyciemnianie o ustawionych godzinach,
-- ekran ustawień i pomocy z listą gestów na samym urządzeniu,
+- menu z kafelkami (kalendarz, zegar, powietrze, szczegóły, wykresy, ustawienia, pomoc, o programie) otwierane dotknięciem ekranu głównego,
+- ekran ustawień i pomocy na samym urządzeniu,
 - wersje językowe PL / EN / DE (`LANGUAGE_*` w `settings.h`),
 - obudowa do wydruku 3D (katalog [`case/`](case/)).
 
@@ -78,40 +80,36 @@ Gdy chcesz zmienić dane:
 
 ### 3) Tryb „konfiguracja z przycisku lub ekranu”
 - Dodano obsługę długiego przytrzymania (2 s) przycisku BOOT, które otwiera portal ustawień w dowolnym momencie.
-- Jeśli włączony jest dotyk, portal otwiera także przytrzymanie ekranu przez 5 s (`TOUCH_SETTINGS_HOLD_MS`); po 1 s ekran podpowiada „Trzymaj dalej: portal Wi‑Fi”. Krótkie dotknięcie (do 1 s, `TOUCH_TAP_MAX_MS`) na ekranie głównym działa zależnie od miejsca (pełna lista gestów jest też na ekranie urządzenia: Ustawienia → „Gesty / Pomoc”):
+- Jeśli włączony jest dotyk, portal otwiera także przytrzymanie ekranu przez 5 s (`TOUCH_SETTINGS_HOLD_MS`); po 1 s ekran podpowiada „Trzymaj dalej: portal Wi‑Fi”. Krótkie dotknięcie (do 1 s, `TOUCH_TAP_MAX_MS`) na ekranie głównym:
 
 | Pole ekranu głównego | Krótkie dotknięcie |
 |---|---|
-| zegar i data, lewa połowa | kalendarz |
-| zegar i data, prawa połowa | zegar analogowy |
-| pogoda bieżąca, ikona pogody (lewa 1/3) | **jakość powietrza** (a z niej, dotknięciem górnej połowy, „Szczegóły i astronomia”) |
-| pogoda bieżąca, temperatura i wiatr (pozostałe 2/3) | wykresy prognozy i historii |
 | prognoza 4 dni | odświeżenie pogody (nie częściej niż co 10 s, `TOUCH_REFRESH_COOLDOWN_MS`) |
-| słońce i księżyc | ustawienia |
+| każde inne miejsce | **menu** z kafelkami |
 
-- **Ekran ustawień** (słońce i księżyc na ekranie głównym; zapisywane w pamięci urządzenia, przetrwają restart):
+- **Menu:** osiem kafelków z ikoną i podpisem: **Kalendarz**, **Zegar** (analogowy), **Powietrze**, **Szczegóły** (i astronomia), **Wykresy**, **Ustawienia**, **Pomoc** i **O programie**. Dotknięcie kafelka otwiera ekran, a dotknięcie poza kafelkami wraca na ekran główny. Z ekranów otwartych z menu dotknięcie wraca do menu (kalendarz: środek ekranu, wykresy: dolna połowa). Menu i ekrany z niego (oprócz zegara analogowego, zegara nocnego i ustawień) wracają same na ekran główny po minucie bez dotyku (`MENU_IDLE_MS`).
+- **Ekran ustawień** (kafelek „Ustawienia”; zapisywane w pamięci urządzenia, przetrwają restart):
   - **jasność** – suwak: dotknij paska albo przeciągnij po nim palcem, 5 poziomów, zmienia się na bieżąco (tylko gdy w `platformio.ini` jest zdefiniowane `TFT_BL`),
   - **przyciemnianie** – jasność spada do minimum między wybranymi godzinami i minutami; dotknięcie wiersza otwiera edytor czasu `HH:MM` (strzałki góra/dół dla godzin i minut, też tylko z `TFT_BL`),
   - **zegar nocny** – osobny czas od–do (`HH:MM`), patrz niżej,
   - **jednostki** – °C, m/s albo °F, mph; po powrocie pogoda jest pobierana ponownie, a historia jest zawsze przechowywana w °C,
   - **częstotliwość aktualizacji** pogody – 20, 30 lub 60 min,
   - **kalibracja dotyku** – tylko XPT2046, z pytaniem o potwierdzenie,
-  - **Wi‑Fi i klucz API** – otwiera portal konfiguracyjny,
-  - **Gesty / Pomoc** – ostatni wiersz, lista gestów dotykowych na ekranie urządzenia.
+  - **Wi‑Fi i klucz API** – otwiera portal konfiguracyjny.
   
-  Gdy lista się nie mieści (np. przy włączonych godzinach), przewija się ją **szerokim paskiem przy prawej krawędzi**: dotknij go albo przeciągnij po nim palcem (jasny suwak pokazuje miejsce na liście). Dzięki temu przewijanie nie zmienia przypadkiem żadnego ustawienia. Na dole dwa przyciski: „Wstecz” wraca na ekran główny, a „O programie” otwiera informacje o programie.
+  Gdy lista się nie mieści (np. przy włączonych godzinach), przewija się ją **szerokim paskiem przy prawej krawędzi**: dotknij go albo przeciągnij po nim palcem (jasny suwak pokazuje miejsce na liście). Dzięki temu przewijanie nie zmienia przypadkiem żadnego ustawienia. Na dole przycisk „Wstecz” wraca do menu.
 - **Zegar nocny:** w ustawionym przedziale czasu (domyślnie `23:00–06:00`), gdy przez 30 s nikt nie dotyka ekranu, ekran główny zamienia się w duży, biały zegar cyfrowy z datą na czarnym tle, bez pogody. Dotknięcie pokazuje zwykłe ekrany na 30 s (pierwsze dotknięcie tylko „budzi” ekran i niczego nie klika), potem zegar wraca sam, a poza zakresem czasu ekran wraca do normalnego trybu. Dane pogodowe i historia odświeżają się w tle bez ekranu startowego, więc wyświetlacz się nie rozświetla; przy błędzie zostają poprzednie dane. Przyciemnianie i zegar nocny działają niezależnie i można je łączyć.
-- **Jakość powietrza:** dotknięcie ikony pogody otwiera ekran z danymi z OpenWeatherMap Air Pollution API (ten sam klucz, lokalizacja z bieżącej pogody; dane modelowe, nie pomiar z czujnika): poziom ogólny w kolorze oraz paski ze skalą dla **PM2.5**, **PM10**, **NO2**, **O3** i **SO2** (µg/m³, biały znacznik pokazuje wartość). Poziom (od „Bardzo dobra” do „Bardzo zła”) wynika z najgorszego ze wskaźników według polskiej skali GIOŚ, a na jego podstawie ekran podpowiada, czy **wietrzyć** i czy iść na **spacer**. Dotknięcie górnej połowy otwiera „Szczegóły i astronomia”, dolnej wraca na ekran główny.
-- **Szczegóły i astronomia:** sekcja „Pogoda” (temperatura odczuwalna, wiatr z porywami, ciśnienie ze zmianą w ostatnich 3 h, widoczność i zachmurzenie, punkt rosy), sekcja „Słońce i Księżyc” (długość dnia, zmiana od wczoraj i od najkrótszego/najdłuższego dnia, faza i oświetlenie Księżyca, dni do najbliższej pełni i nowiu) oraz jednozdaniowe podsumowanie (np. silne porywy, odczuwalnie znacznie zimniej) i, na dole, godzinę ostatniej aktualizacji oraz czas do następnej. Wartości są liczone z danych OpenWeatherMap i z historii ciśnienia; porywy wiatru dodaje łatka biblioteki (`patch_libs.py`). Dotknięcie górnej połowy wraca do jakości powietrza, dolnej na ekran główny.
-- **Gesty / Pomoc:** przewijana lista (pasek po prawej, jak w ustawieniach) w czterech grupach: ekran główny, wykresy i kalendarz, ustawienia i listy, przytrzymanie oraz objaśnienie symboli ekranu jakości powietrza (PM2.5, PM10, NO2, O3, SO2). Dotknięcie poza paskiem wraca do ustawień. Dzięki temu nie trzeba pamiętać gestów z tego opisu.
-- Okno „O programie” pokazuje nazwę i wersję, autora (`AUTHOR_NAME`), informację o oryginale ThingPulse, **kod QR z linkiem do repozytorium** (`PROJECT_URL`) oraz dane urządzenia: adres IP, siłę sygnału Wi‑Fi, czas ostatniej i następnej aktualizacji oraz czas pracy. Dotknięcie w dowolnym miejscu wraca do ustawień.
+- **Jakość powietrza:** kafelek „Powietrze” otwiera ekran z danymi z OpenWeatherMap Air Pollution API (ten sam klucz, lokalizacja z bieżącej pogody; dane modelowe, nie pomiar z czujnika): poziom ogólny w kolorze oraz paski ze skalą dla **PM2.5**, **PM10**, **NO2**, **O3** i **SO2** (µg/m³, biały znacznik pokazuje wartość). Poziom (od „Bardzo dobra” do „Bardzo zła”) wynika z najgorszego ze wskaźników według polskiej skali GIOŚ, a na jego podstawie ekran podpowiada, czy **wietrzyć** i czy iść na **spacer**. Dotknięcie w dowolnym miejscu wraca do menu.
+- **Szczegóły i astronomia:** sekcja „Pogoda” (temperatura odczuwalna, wiatr z porywami, ciśnienie ze zmianą w ostatnich 3 h, widoczność i zachmurzenie, punkt rosy), sekcja „Słońce i Księżyc” (długość dnia, zmiana od wczoraj i od najkrótszego/najdłuższego dnia, faza i oświetlenie Księżyca, dni do najbliższej pełni i nowiu) oraz jednozdaniowe podsumowanie (np. silne porywy, odczuwalnie znacznie zimniej) i, na dole, godzinę ostatniej aktualizacji oraz czas do następnej. Wartości są liczone z danych OpenWeatherMap i z historii ciśnienia; porywy wiatru dodaje łatka biblioteki (`patch_libs.py`). Dotknięcie w dowolnym miejscu wraca do menu.
+- **Pomoc:** kafelek „Pomoc” otwiera przewijaną listę (pasek po prawej, jak w ustawieniach) w kilku grupach: ekran główny, wykresy i kalendarz, ustawienia i listy, przytrzymanie oraz objaśnienie symboli ekranu jakości powietrza (PM2.5, PM10, NO2, O3, SO2). Dotknięcie poza paskiem wraca do menu.
+- Okno „O programie” (kafelek w menu) pokazuje nazwę i wersję, autora (`AUTHOR_NAME`), informację o oryginale ThingPulse, **kod QR z linkiem do repozytorium** (`PROJECT_URL`) oraz dane urządzenia: adres IP, siłę sygnału Wi‑Fi, czas ostatniej i następnej aktualizacji oraz czas pracy. Dotknięcie w dowolnym miejscu wraca do menu.
 - **Kreska aktualizacji:** przy samym dolnym brzegu ekranu głównego widać cienką kreskę, która od ostatniej aktualizacji pogody powoli wypełnia się od lewej do prawej. Pełna kreska oznacza, że zaraz nastąpi następna aktualizacja (interwał ustawia się w ustawieniach: 20, 30 lub 60 min), więc widać, że urządzenie nie „wisi”, tylko czeka. Kolor kreski pokazuje stan: niebieskozielony – wszystko w porządku, **pomarańczowy** – ostatnia próba pobrania danych się nie udała, **czerwony** – dane są starsze niż dwa interwały. Położenie kreski to stała `UPDATE_BAR_Y` w `main.cpp`, gdyby obudowa zasłaniała brzeg ekranu.
 - **Brak internetu lub błąd pobierania:** po pierwszym udanym pobraniu aktualizacje działają w tle, bez ekranu startowego. Gdy pobranie się nie uda, na ekranie zostają ostatnie dane, a ponowna próba następuje po 2 min (po 1 min przy braku Wi‑Fi). Gdy dane są starsze niż dwa interwały, żółty opis pogody zamienia się na pomarańczowy napis „Dane z 09:42” (z datą, jeśli to nie dziś). W trakcie pracy utrata Wi‑Fi nie otwiera portalu konfiguracyjnego, tylko urządzenie łączy się ponownie w tle. Po starcie (np. po zaniku prądu, gdy router jeszcze się uruchamia) urządzenie próbuje połączyć się z zapisaną siecią trzy razy po 20 s, zanim otworzy portal. Czas „ostatniej aktualizacji” w „O programie” i w „Szczegółach” to czas ostatniego **udanego** pobrania.
 - Przycisk BOOT: przytrzymanie 2 s i puszczenie otwiera portal ustawień Wi‑Fi, a przy dotyku XPT2046 przytrzymanie **5 s** uruchamia kalibrację dotyku (ratunek, gdy dotyk przestał trafiać w przyciski). Ekran na bieżąco podpowiada, co zrobi puszczenie przycisku („Puść = portal Wi‑Fi, trzymaj dalej = kalibracja”, po 5 s „Puść = kalibracja dotyku”).
-- Kalendarz pokazuje bieżący miesiąc z podświetlonym dzisiejszym dniem (poniedziałek jako pierwszy dzień tygodnia, sobota i niedziela w tych samych kolorach co data). W wersji polskiej (`LANGUAGE_PL`) **święta państwowe są czerwone** (stałe daty i ruchome liczone od Wielkanocy, a od 2025 r. także Wigilia), a pod siatką widać **dzisiejsze imieniny** (wszystkie imiona z tabeli `namedays_pl.h` w dwóch liniach: pierwsze dwa z etykietą „Imieniny:”, reszta niżej) i nazwę święta. Dotknięcie górnej części ekranu przechodzi do poprzedniego miesiąca, dolnej do następnego, a środkowej wraca na ekran główny.
-- **Zegar analogowy:** krótkie dotknięcie prawej połowy pola z zegarem i datą (górna część ekranu głównego) otwiera pełnoekranową tarczę ze wskazówkami godzin, minut i sekund oraz datą. Czas pochodzi z NTP, a dotknięcie w dowolnym miejscu wraca na ekran główny.
-- Ekran „Prognoza 3-dniowa” z wykresami temperatury i ciśnienia (24 punkty co 3 h, `CHART_FORECAST_POINTS`) ma automatyczną skalę osi Y i nazwy dni na osi X. Na nim dotknięcie górnej połowy otwiera ekran „Ostatnie 3 dni”, a dolnej wraca na ekran główny.
-- Ekran „Ostatnie 3 dni” pokazuje zapisaną historię temperatury i ciśnienia z bieżącej pogody (próbka co aktualizację, nie częściej niż co 10 min). Historia jest zapisywana w pamięci flash (LittleFS, plik `/history.bin`), więc przetrwa zanik zasilania. Zwykłe wgranie programu jej nie kasuje, ale „Upload Filesystem Image” tak. Przerwy w danych dłuższe niż 2 h (np. wyłączone urządzenie) nie są łączone linią. Na tym ekranie dotknięcie górnej połowy wraca do prognozy, a dolnej na ekran główny.
+- Kalendarz pokazuje bieżący miesiąc z podświetlonym dzisiejszym dniem (poniedziałek jako pierwszy dzień tygodnia, sobota i niedziela w tych samych kolorach co data). W wersji polskiej (`LANGUAGE_PL`) **święta państwowe są czerwone** (stałe daty i ruchome liczone od Wielkanocy, a od 2025 r. także Wigilia), a pod siatką widać **dzisiejsze imieniny** (wszystkie imiona z tabeli `namedays_pl.h` w dwóch liniach: pierwsze dwa z etykietą „Imieniny:”, reszta niżej) i nazwę święta. Dotknięcie górnej części ekranu przechodzi do poprzedniego miesiąca, dolnej do następnego, a środkowej wraca do menu.
+- **Zegar analogowy:** kafelek „Zegar” otwiera pełnoekranową tarczę ze wskazówkami godzin, minut i sekund oraz datą. Czas pochodzi z NTP, a dotknięcie w dowolnym miejscu wraca do menu.
+- Ekran „Prognoza 3-dniowa” (kafelek „Wykresy”) z wykresami temperatury i ciśnienia (24 punkty co 3 h, `CHART_FORECAST_POINTS`) ma automatyczną skalę osi Y i nazwy dni na osi X. Na nim dotknięcie górnej połowy otwiera ekran „Ostatnie 3 dni”, a dolnej wraca do menu.
+- Ekran „Ostatnie 3 dni” pokazuje zapisaną historię temperatury i ciśnienia z bieżącej pogody (próbka co aktualizację, nie częściej niż co 10 min). Historia jest zapisywana w pamięci flash (LittleFS, plik `/history.bin`), więc przetrwa zanik zasilania. Zwykłe wgranie programu jej nie kasuje, ale „Upload Filesystem Image” tak. Przerwy w danych dłuższe niż 2 h (np. wyłączone urządzenie) nie są łączone linią. Na tym ekranie dotknięcie górnej połowy wraca do prognozy, a dolnej do menu.
 - Na ekranie wyświetlana jest instrukcja połączenia i adres konfiguracyjny (192.168.4.1).
 
 <img height="600" alt="prognoza" src="docs/prognoza.jpg" />
@@ -120,11 +118,15 @@ Ekran kalendarza (z imieninami i świętami):
 
 <img height="600" alt="kalendarz" src="docs/kalendarz.jpg" />
 
-Zegar analogowy (krótkie dotknięcie prawej połowy pola z zegarem i datą):
+Menu (dotknięcie ekranu głównego):
+
+<img height="600" alt="menu" src="docs/menu.jpg" />
+
+Zegar analogowy (kafelek „Zegar” w menu):
 
 <img height="600" alt="zegar analogowy" src="docs/zegar_analog.jpg" />
 
-Ekran ustawień (pole ze słońcem i księżycem):
+Ekran ustawień (kafelek „Ustawienia” w menu):
 
 <img height="600" alt="ustawienia" src="docs/ustawienia.jpg" />
 
@@ -132,15 +134,15 @@ Edytor czasu `HH:MM` (np. „Zegar od”, strzałki góra/dół dla godzin i min
 
 <img height="600" alt="ustawienia – zegar od" src="docs/ustawienia_zegar_od.jpg" />
 
-Ekran „Gesty / Pomoc” (ostatni wiersz ustawień):
+Ekran „Pomoc” (kafelek „Pomoc” w menu):
 
 <img height="600" alt="gesty i pomoc" src="docs/pomoc.jpg" />
 
-Jakość powietrza (dotknięcie ikony pogody):
+Jakość powietrza (kafelek „Powietrze” w menu):
 
 <img height="600" alt="jakość powietrza" src="docs/powietrze.jpg" />
 
-Szczegóły i astronomia (z ekranu jakości powietrza: dotknięcie górnej połowy):
+Szczegóły i astronomia (kafelek „Szczegóły” w menu):
 
 <img height="600" alt="szczegóły i astronomia" src="docs/szczegoly.jpg" />
 
@@ -148,7 +150,7 @@ Zegar nocny (w ustawionych godzinach, po 30 s bez dotyku):
 
 <img height="600" alt="zegar nocny" src="docs/zegar_nocny.jpg" />
 
-#### Najnowsze zmiany (v1.2.2 → v1.9.1)
+#### Najnowsze zmiany (v1.2.2 → v1.10.0)
 - **1.3.0** – ekran „Gesty / Pomoc” w ustawieniach oraz przewijanie listy ustawień.
 - **1.3.1** – podpowiedzi przy przytrzymaniu BOOT: po 2 s „Puść = portal Wi‑Fi”, po 5 s „Puść = kalibracja dotyku”.
 - **1.3.2** – ekran pomocy w grupach, podpowiedzi BOOT także zaraz po starcie (można wtedy od razu uruchomić kalibrację), polskie komunikaty startowe i podpowiedź przytrzymania.
@@ -163,6 +165,7 @@ Zegar nocny (w ustawionych godzinach, po 30 s bez dotyku):
 - **1.8.1** – poprawka: nieudane pobranie (np. router już działa, ale internet jeszcze nie) nie jest już uznawane za udane i nie zapisuje starych danych do historii.
 - **1.9.0** – edytor czasu `HH:MM` dla „Przyciemnij od/do” i „Zegar od/do” (strzałki góra/dół dla godzin i minut), zakresy przyciemniania i zegara nocnego działają teraz z dokładnością do minut; odświeżony wygląd ekranu edytora.
 - **1.9.1** – poprawka zegara nocnego: po zmianie daty (np. o północy) dolna linia z nazwą dnia i datą nie zostawia już „duchów” starego napisu.
+- **1.10.0** – menu z ośmioma kafelkami (kalendarz, zegar, powietrze, szczegóły, wykresy, ustawienia, pomoc, o programie) otwierane dotknięciem ekranu głównego; dotknięcie prognozy 4‑dniowej nadal odświeża pogodę, a poprzednie skróty (dotykanie zegara, ikony pogody, słońca i księżyca) zostały usunięte. Ekrany wracają do menu, a menu i ekrany z niego po 1 min bez dotyku wracają na ekran główny. Ekrany „Powietrze” i „Szczegóły” nie są już połączone dotknięciem górnej połowy, oba otwiera się z menu, a dotknięcie wraca do menu. Z ustawień usunięto wiersz „Gesty / Pomoc” i przycisk „O programie” (są w menu), a ekran pomocy został uproszczony.
 - Szybki start: gotowe pliki do wgrania (`esptool.exe` i `flash.bat`) w zakładce Releases.
 
 ### 4) Obsługa dotyku (FT6236 i XPT2046)

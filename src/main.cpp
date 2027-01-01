@@ -54,8 +54,12 @@ bool staleShown = false;
 // which screen is shown
 enum Screen { SCREEN_MAIN, SCREEN_FORECAST, SCREEN_HISTORY, SCREEN_CALENDAR, SCREEN_ABOUT, SCREEN_ANALOG,
               SCREEN_SETTINGS, SCREEN_CONFIRM_CALIBRATION, SCREEN_HELP, SCREEN_NIGHT_CLOCK, SCREEN_AIR, SCREEN_DETAILS,
-              SCREEN_TIME_EDITOR };
+              SCREEN_TIME_EDITOR, SCREEN_MENU };
 Screen currentScreen = SCREEN_MAIN;
+// menu and the screens opened from it go back to the main screen when nothing is touched for this long (the analog
+// clock, the night clock and the settings stay)
+const unsigned long MENU_IDLE_MS = 60000;
+unsigned long lastTouchMillis = 0;
 // set when a setting needs fresh data (units): the weather is reloaded when the settings screen is left
 bool settingsRefreshNeeded = false;
 // touches are ignored until this time (the last tap of a calibration must not press a button)
@@ -103,11 +107,9 @@ bool analogHandsDrawn = false;
 const uint16_t COLOR_SATURDAY = TFT_CYAN;
 const uint16_t COLOR_SUNDAY = 0xFB6C; // rgb(255, 110, 100)
 
-// touch zones of the main screen (the separator lines are at y = 90, 230 and 355): clock = calendar, current weather =
-// charts, 4 day forecast = refresh, sun and moon = settings screen (which opens the about screen)
-const uint16_t ZONE_CLOCK_END_Y = 90;
+// touch zones of the main screen (the separator lines are at y = 90, 230 and 355): the 4 day forecast refreshes the
+// weather, a tap anywhere else opens the menu
 const uint16_t ZONE_WEATHER_END_Y = 230;
-const uint16_t ZONE_AIR_END_X = 107; // the left third of the current weather (its icon) opens the air quality
 const uint16_t ZONE_FORECAST_END_Y = 355;
 
 const int16_t centerWidth = tft.width() / 2;
@@ -151,6 +153,8 @@ void drawCalibrationConfirmScreen();
 void handleSettingsTap(uint16_t x, uint16_t y);
 void handleSettingsDrag(uint16_t x, uint16_t y);
 void drawTimeEditorScreen();
+void drawMenuScreen();
+void handleMenuTap(uint16_t x, uint16_t y);
 void handleTimeEditorTap(uint16_t x, uint16_t y);
 void handleCalibrationConfirmTap(uint16_t x, uint16_t y);
 void applyBacklight();
@@ -284,6 +288,13 @@ void loop(void) {
   checkTouch();
   if (currentScreen == SCREEN_ANALOG) updateAnalogClock();
 
+  // the menu and the screens opened from it return to the main screen when nothing is touched for a while
+  if ((currentScreen == SCREEN_MENU || currentScreen == SCREEN_CALENDAR || currentScreen == SCREEN_FORECAST ||
+       currentScreen == SCREEN_HISTORY || currentScreen == SCREEN_AIR || currentScreen == SCREEN_DETAILS ||
+       currentScreen == SCREEN_HELP || currentScreen == SCREEN_ABOUT) &&
+      millis() - lastTouchMillis > MENU_IDLE_MS) {
+    drawMainScreen();
+  }
   // the clock of the main screen follows the real second (a fixed 1 s task slowly drifts against it and repeats or
   // skips a second about once a minute)
   if (currentScreen == SCREEN_MAIN) {
@@ -439,15 +450,13 @@ void applyBacklight() {
 #endif
 }
 
-// Touch screen, evaluated without blocking. Main screen: a short tap on the left half of the clock opens the calendar,
-// on the right half the analog clock; on the current weather the right two thirds open the forecast chart and the icon
-// (left third) the air quality, on the 4 day forecast it
-// refreshes the weather, on sun and moon it opens the settings screen. Forecast chart: upper half = history chart, lower
-// half = main screen. History chart: upper half = forecast chart, lower half = main screen. Calendar: upper third =
-// previous month, middle third = main screen, lower third = next month. Analog clock: back to the main screen. Settings:
-// the left button at the bottom goes back to the main screen, the right one opens the about screen, which goes back to
-// the settings. Settings and help: the strip at the right edge scrolls the list when it does not fit; the last row of the
-// settings opens the help screen, which goes back to the settings. A long hold (TOUCH_SETTINGS_HOLD_MS) opens the
+// Touch screen, evaluated without blocking. Main screen: a short tap on the 4 day forecast refreshes the weather, a tap
+// anywhere else opens the menu (tiles for the calendar, analog clock, air quality, details, charts, settings, help and
+// about screens; a tap outside the tiles goes back). Forecast chart: upper half = history chart, lower half = menu.
+// History chart: upper half = forecast chart, lower half = menu. Air quality and details: upper half = the other one,
+// lower half = menu. Calendar: upper third = previous month, middle third = menu, lower third = next month. Analog
+// clock, about and help: back to the menu. Settings: the button at the bottom goes back to the menu. Settings and help:
+// the strip at the right edge scrolls the list when it does not fit. A long hold (TOUCH_SETTINGS_HOLD_MS) opens the
 // configuration portal.
 void checkTouch() {
   const unsigned long MIN_TAP_MS = 40;       // shorter touches are noise
@@ -470,6 +479,7 @@ void checkTouch() {
   }
   if (readTouch(&ts, &tft, &x, &y)) {
     lastTouchSeen = now;
+    lastTouchMillis = now;
     nightClockWakeUntil = now + NIGHT_CLOCK_WAKE_MS;
     lastTouchX = x;
     lastTouchY = y;
@@ -511,6 +521,7 @@ void checkTouch() {
     else if (currentScreen == SCREEN_AIR) drawAirScreen();
     else if (currentScreen == SCREEN_DETAILS) drawDetailsScreen();
     else if (currentScreen == SCREEN_CONFIRM_CALIBRATION) drawCalibrationConfirmScreen();
+    else if (currentScreen == SCREEN_MENU) drawMenuScreen();
     else drawMainScreen();
     return;
   }
@@ -527,16 +538,17 @@ void checkTouch() {
   bool upperHalf = lastTouchY < tft.height() / 2;
   if (currentScreen == SCREEN_FORECAST) {
     if (upperHalf) drawHistoryScreen();
-    else drawMainScreen();
+    else drawMenuScreen();
   } else if (currentScreen == SCREEN_HISTORY) {
     if (upperHalf) drawForecastScreen();
-    else drawMainScreen();
+    else drawMenuScreen();
   } else if (currentScreen == SCREEN_ABOUT) {
-    // back to the settings, the screen it is opened from
-    drawSettingsScreen();
+    drawMenuScreen();
   } else if (currentScreen == SCREEN_HELP) {
     // the scroll strip never goes back
-    if (lastTouchX < SCROLL_STRIP_X) drawSettingsScreen();
+    if (lastTouchX < SCROLL_STRIP_X) drawMenuScreen();
+  } else if (currentScreen == SCREEN_MENU) {
+    handleMenuTap(lastTouchX, lastTouchY);
   } else if (currentScreen == SCREEN_SETTINGS) {
     handleSettingsTap(lastTouchX, lastTouchY);
   } else if (currentScreen == SCREEN_TIME_EDITOR) {
@@ -544,40 +556,23 @@ void checkTouch() {
   } else if (currentScreen == SCREEN_CONFIRM_CALIBRATION) {
     handleCalibrationConfirmTap(lastTouchX, lastTouchY);
   } else if (currentScreen == SCREEN_ANALOG) {
-    drawMainScreen();
-  } else if (currentScreen == SCREEN_AIR) {
-    // air quality and the details are a pair like the charts: upper half = the other one, lower half = main screen
-    if (upperHalf) drawDetailsScreen();
-    else drawMainScreen();
-  } else if (currentScreen == SCREEN_DETAILS) {
-    if (upperHalf) drawAirScreen();
-    else drawMainScreen();
+    drawMenuScreen();
+  } else if (currentScreen == SCREEN_AIR || currentScreen == SCREEN_DETAILS) {
+    drawMenuScreen();
   } else if (currentScreen == SCREEN_CALENDAR) {
     // upper third = previous month, middle third = back, lower third = next month
     if (lastTouchY < tft.height() / 3) {
       calendarMonthOffset--;
       drawCalendarScreen();
     } else if (lastTouchY < tft.height() * 2 / 3) {
-      drawMainScreen();
+      drawMenuScreen();
     } else {
       calendarMonthOffset++;
       drawCalendarScreen();
     }
-  } else if (lastUpdateMillis != 0 && lastTouchY < ZONE_CLOCK_END_Y) {
-    // left half of the clock = calendar, right half = analog clock
-    if (lastTouchX < centerWidth) {
-      calendarMonthOffset = 0;
-      drawCalendarScreen();
-    } else {
-      drawAnalogClockScreen();
-    }
-  } else if (lastUpdateMillis != 0 && lastTouchY < ZONE_WEATHER_END_Y) {
-    // left third (weather icon) = air quality, the rest = charts
-    if (lastTouchX < ZONE_AIR_END_X) drawAirScreen();
-    else drawForecastScreen();
-  } else if (lastUpdateMillis != 0 && lastTouchY >= ZONE_FORECAST_END_Y) {
-    settingsScroll = 0;
-    drawSettingsScreen();
+  } else if (lastUpdateMillis != 0 && (lastTouchY < ZONE_WEATHER_END_Y || lastTouchY >= ZONE_FORECAST_END_Y)) {
+    // everywhere but the 4 day forecast
+    drawMenuScreen();
   } else if (lastUpdateMillis == 0 || now - lastUpdateMillis >= TOUCH_REFRESH_COOLDOWN_MS) {
     log_i("Touch tap, refreshing the weather.");
     lastUpdateMillis = 0;
@@ -1129,7 +1124,7 @@ void drawAirScreen() {
   ofr.setFontSize(24);
   ofr.cdrawString(AIR_TITLE.c_str(), centerWidth, 8, TFT_YELLOW, TFT_BLACK);
   ofr.setFontSize(14);
-  ofr.cdrawString(AIR_HINT.c_str(), centerWidth, 458, TFT_DARKGREY, TFT_BLACK);
+  ofr.cdrawString(ABOUT_HINT.c_str(), centerWidth, 458, TFT_DARKGREY, TFT_BLACK);
   if (!airQuality.valid) {
     ofr.setFontSize(20);
     ofr.cdrawString(AIR_NO_DATA.c_str(), centerWidth, 200, TFT_LIGHTGREY, TFT_BLACK);
@@ -1332,7 +1327,7 @@ void drawDetailsScreen() {
   if (currentWeather.country.length() > 0) place += ", " + currentWeather.country;
   ofr.cdrawString(place.c_str(), centerWidth, 34, TFT_LIGHTGREY, TFT_BLACK);
   ofr.setFontSize(14);
-  ofr.cdrawString(DETAILS_HINT.c_str(), centerWidth, 458, TFT_DARKGREY, TFT_BLACK);
+  ofr.cdrawString(ABOUT_HINT.c_str(), centerWidth, 458, TFT_DARKGREY, TFT_BLACK);
 
   char text[48];
   int16_t y = 56;
@@ -1422,7 +1417,7 @@ void drawDetailsScreen() {
 // ---- settings screen --------------------------------------------------------------------------------------------
 
 enum SettingsRow { ROW_BRIGHTNESS, ROW_NIGHT_MODE, ROW_NIGHT_FROM, ROW_NIGHT_TO, ROW_CLOCK_MODE, ROW_CLOCK_FROM,
-                   ROW_CLOCK_TO, ROW_UNITS, ROW_INTERVAL, ROW_CALIBRATION, ROW_WIFI, ROW_HELP };
+                   ROW_CLOCK_TO, ROW_UNITS, ROW_INTERVAL, ROW_CALIBRATION, ROW_WIFI };
 
 const int16_t SETTINGS_ROW_TOP = 52;
 const uint8_t SETTINGS_MAX_ROWS = 12;
@@ -1455,7 +1450,6 @@ uint8_t settingsRows(SettingsRow *rows) {
   rows[count++] = ROW_INTERVAL;
   if (TOUCH_TYPE == TOUCH_XPT2046) rows[count++] = ROW_CALIBRATION;
   rows[count++] = ROW_WIFI;
-  rows[count++] = ROW_HELP;
   return count;
 }
 
@@ -1558,11 +1552,6 @@ void drawSettingsScreen() {
         value = SETTINGS_OPEN;
         valueColor = TFT_YELLOW;
         break;
-      case ROW_HELP:
-        label = SETTINGS_HELP;
-        value = SETTINGS_OPEN;
-        valueColor = TFT_YELLOW;
-        break;
     }
     ofr.setFontSize(18);
     ofr.drawString(label.c_str(), 12, y + 12, TFT_WHITE, TFT_BLACK);
@@ -1575,12 +1564,10 @@ void drawSettingsScreen() {
 
   drawScrollBar(SETTINGS_ROW_TOP, SETTINGS_VISIBLE_ROWS * SETTINGS_ROW_HEIGHT, settingsScroll, settingsMaxScroll(count));
 
-  // two buttons: back to the main screen and the about screen
+  // one button: back to the menu
   ofr.setFontSize(20);
-  tft.drawRoundRect(20, 432, 130, 38, 8, TFT_LIGHTGREY);
-  ofr.cdrawString(SETTINGS_BACK.c_str(), 85, 440, TFT_LIGHTGREY, TFT_BLACK);
-  tft.drawRoundRect(170, 432, 130, 38, 8, TFT_CYAN);
-  ofr.cdrawString(ABOUT_TITLE.c_str(), 235, 440, TFT_CYAN, TFT_BLACK);
+  tft.drawRoundRect(20, 432, 280, 38, 8, TFT_LIGHTGREY);
+  ofr.cdrawString(SETTINGS_BACK.c_str(), centerWidth, 440, TFT_LIGHTGREY, TFT_BLACK);
 }
 
 void leaveSettings() {
@@ -1592,7 +1579,7 @@ void leaveSettings() {
     lastUpdateMillis = 0;
     return;
   }
-  drawMainScreen();
+  drawMenuScreen();
 }
 
 // Brightness as a slider: the position along the bar sets the level, live while the finger moves. Returns true if the
@@ -1635,13 +1622,8 @@ void handleSettingsDrag(uint16_t x, uint16_t y) {
 
 void handleSettingsTap(uint16_t x, uint16_t y) {
   if (y >= SETTINGS_FOOTER_Y) {
-    // left button = back to the main screen, right button = about screen
-    if (x < centerWidth) {
-      leaveSettings();
-    } else {
-      saveAppSettings();
-      drawAboutScreen();
-    }
+    // the back button
+    leaveSettings();
     return;
   }
   // the scroll strip only scrolls
@@ -1705,11 +1687,6 @@ void handleSettingsTap(uint16_t x, uint16_t y) {
       return;
     case ROW_WIFI:
       openConfigPortal();
-      return;
-    case ROW_HELP:
-      saveAppSettings();
-      helpScroll = 0;
-      drawHelpScreen();
       return;
   }
   if (currentScreen == SCREEN_SETTINGS) {
@@ -1919,6 +1896,159 @@ void handleCalibrationConfirmTap(uint16_t x, uint16_t y) {
   while (readTouch(&ts, &tft, &touchX, &touchY)) delay(20);
   touchIgnoreUntil = millis() + 600;
   drawSettingsScreen();
+}
+
+// Menu: eight tiles in two columns, each with an icon and a label; a tap outside the tiles goes back to the main screen
+enum MenuTile { TILE_CALENDAR, TILE_CLOCK, TILE_AIR, TILE_DETAILS, TILE_CHARTS, TILE_SETTINGS, TILE_HELP, TILE_ABOUT,
+                TILE_COUNT };
+const int16_t MENU_TOP = 44;
+const int16_t MENU_MARGIN = 8;
+const int16_t MENU_GAP = 8;
+const int16_t MENU_TILE_WIDTH = 148;
+const int16_t MENU_TILE_HEIGHT = 90;
+const uint16_t MENU_TILE_FILL = 0x10A2;
+const uint16_t MENU_TILE_COLORS[TILE_COUNT] = {TFT_GREEN, TFT_CYAN, TFT_SKYBLUE, TFT_YELLOW, TFT_ORANGE, TFT_LIGHTGREY,
+                                               TFT_MAGENTA, TFT_PINK};
+
+void drawMenuIcon(MenuTile tile, int16_t cx, int16_t cy, uint16_t color) {
+  switch (tile) {
+    case TILE_CALENDAR:
+      tft.drawRoundRect(cx - 16, cy - 14, 32, 30, 3, color);
+      tft.fillRect(cx - 16, cy - 14, 32, 8, color);
+      tft.fillRect(cx - 9, cy - 18, 3, 8, color);
+      tft.fillRect(cx + 6, cy - 18, 3, 8, color);
+      for (int16_t row = 0; row < 2; row++) {
+        for (int16_t col = 0; col < 3; col++) tft.fillRect(cx - 10 + col * 9, cy - 2 + row * 9, 5, 5, color);
+      }
+      break;
+    case TILE_CLOCK:
+      tft.drawCircle(cx, cy, 17, color);
+      tft.drawCircle(cx, cy, 16, color);
+      tft.drawLine(cx, cy, cx, cy - 11, color);
+      tft.drawLine(cx, cy, cx + 8, cy + 4, color);
+      tft.fillCircle(cx, cy, 2, color);
+      break;
+    case TILE_AIR:
+      tft.drawFastHLine(cx - 16, cy - 9, 26, color);
+      tft.drawFastHLine(cx - 16, cy, 32, color);
+      tft.drawFastHLine(cx - 16, cy + 9, 22, color);
+      tft.drawCircle(cx + 13, cy - 12, 3, color);
+      tft.drawCircle(cx + 19, cy - 3, 3, color);
+      tft.drawCircle(cx + 9, cy + 6, 3, color);
+      break;
+    case TILE_DETAILS:
+      // sun and moon
+      tft.fillCircle(cx - 8, cy, 8, color);
+      tft.fillCircle(cx + 9, cy, 9, color);
+      tft.fillCircle(cx + 13, cy - 3, 8, MENU_TILE_FILL);
+      break;
+    case TILE_CHARTS:
+      tft.drawFastVLine(cx - 16, cy - 16, 32, color);
+      tft.drawFastHLine(cx - 16, cy + 16, 34, color);
+      tft.drawLine(cx - 12, cy + 8, cx - 4, cy - 2, color);
+      tft.drawLine(cx - 4, cy - 2, cx + 4, cy + 4, color);
+      tft.drawLine(cx + 4, cy + 4, cx + 14, cy - 10, color);
+      break;
+    case TILE_SETTINGS:
+      // a gear: a disc with teeth and a hole
+      tft.fillCircle(cx, cy, 11, color);
+      tft.fillRect(cx - 3, cy - 16, 6, 6, color);
+      tft.fillRect(cx - 3, cy + 10, 6, 6, color);
+      tft.fillRect(cx - 16, cy - 3, 6, 6, color);
+      tft.fillRect(cx + 10, cy - 3, 6, 6, color);
+      tft.fillCircle(cx - 11, cy - 11, 3, color);
+      tft.fillCircle(cx + 11, cy - 11, 3, color);
+      tft.fillCircle(cx - 11, cy + 11, 3, color);
+      tft.fillCircle(cx + 11, cy + 11, 3, color);
+      tft.fillCircle(cx, cy, 5, MENU_TILE_FILL);
+      break;
+    case TILE_HELP:
+    case TILE_ABOUT:
+      tft.drawCircle(cx, cy, 17, color);
+      tft.drawCircle(cx, cy, 16, color);
+      ofr.setFontSize(26);
+      ofr.cdrawString(tile == TILE_HELP ? "?" : "i", cx, cy - 16, color, MENU_TILE_FILL);
+      break;
+    default:
+      break;
+  }
+}
+
+const String &menuTileLabel(MenuTile tile) {
+  switch (tile) {
+    case TILE_CALENDAR: return MENU_CALENDAR;
+    case TILE_CLOCK: return MENU_CLOCK;
+    case TILE_AIR: return MENU_AIR;
+    case TILE_DETAILS: return MENU_DETAILS;
+    case TILE_CHARTS: return MENU_CHARTS;
+    case TILE_SETTINGS: return SETTINGS_TITLE;
+    case TILE_HELP: return MENU_HELP;
+    default: return ABOUT_TITLE;
+  }
+}
+
+void drawMenuScreen() {
+  currentScreen = SCREEN_MENU;
+  tft.fillScreen(TFT_BLACK);
+  ofr.setFontSize(24);
+  ofr.cdrawString(MENU_TITLE.c_str(), centerWidth, 8, TFT_YELLOW, TFT_BLACK);
+  for (uint8_t i = 0; i < TILE_COUNT; i++) {
+    int16_t x = MENU_MARGIN + (i % 2) * (MENU_TILE_WIDTH + MENU_GAP);
+    int16_t y = MENU_TOP + (i / 2) * (MENU_TILE_HEIGHT + MENU_GAP);
+    uint16_t color = MENU_TILE_COLORS[i];
+    tft.fillRoundRect(x, y, MENU_TILE_WIDTH, MENU_TILE_HEIGHT, 8, MENU_TILE_FILL);
+    tft.drawRoundRect(x, y, MENU_TILE_WIDTH, MENU_TILE_HEIGHT, 8, color);
+    drawMenuIcon((MenuTile)i, x + MENU_TILE_WIDTH / 2, y + 36, color);
+    ofr.setFontSize(16);
+    ofr.cdrawString(menuTileLabel((MenuTile)i).c_str(), x + MENU_TILE_WIDTH / 2, y + 62, TFT_WHITE, MENU_TILE_FILL);
+  }
+  ofr.setFontSize(14);
+  ofr.cdrawString(MENU_HINT.c_str(), centerWidth, 458, TFT_DARKGREY, TFT_BLACK);
+}
+
+void handleMenuTap(uint16_t x, uint16_t y) {
+  int16_t relX = (int16_t)x - MENU_MARGIN;
+  int16_t relY = (int16_t)y - MENU_TOP;
+  int16_t col = relX >= 0 ? relX / (MENU_TILE_WIDTH + MENU_GAP) : -1;
+  int16_t row = relY >= 0 ? relY / (MENU_TILE_HEIGHT + MENU_GAP) : -1;
+  bool onTile = col >= 0 && col < 2 && row >= 0 && row < TILE_COUNT / 2 &&
+                relX % (MENU_TILE_WIDTH + MENU_GAP) < MENU_TILE_WIDTH &&
+                relY % (MENU_TILE_HEIGHT + MENU_GAP) < MENU_TILE_HEIGHT;
+  if (!onTile) {
+    drawMainScreen();
+    return;
+  }
+  switch ((MenuTile)(row * 2 + col)) {
+    case TILE_CALENDAR:
+      calendarMonthOffset = 0;
+      drawCalendarScreen();
+      break;
+    case TILE_CLOCK:
+      drawAnalogClockScreen();
+      break;
+    case TILE_AIR:
+      drawAirScreen();
+      break;
+    case TILE_DETAILS:
+      drawDetailsScreen();
+      break;
+    case TILE_CHARTS:
+      drawForecastScreen();
+      break;
+    case TILE_SETTINGS:
+      settingsScroll = 0;
+      drawSettingsScreen();
+      break;
+    case TILE_HELP:
+      helpScroll = 0;
+      drawHelpScreen();
+      break;
+    case TILE_ABOUT:
+      drawAboutScreen();
+      break;
+    default:
+      break;
+  }
 }
 
 // Kite shaped hand pointing at the given angle (degrees, clockwise from 12 o'clock); the second colour fills one half for

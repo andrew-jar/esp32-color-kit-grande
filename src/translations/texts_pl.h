@@ -46,7 +46,6 @@ const String SETTINGS_UNITS_IMPERIAL = "°F, mph";
 const String SETTINGS_INTERVAL = "Aktualizacja";
 const String SETTINGS_CALIBRATION = "Kalibracja dotyku";
 const String SETTINGS_WIFI = "Wi-Fi i klucz API";
-const String SETTINGS_HELP = "Gesty / Pomoc";
 const String SETTINGS_ON = "Wł.";
 const String SETTINGS_OFF = "Wył.";
 const String SETTINGS_RUN = "Uruchom";
@@ -64,23 +63,24 @@ const String HOLD_HINT = "Trzymaj dalej: portal Wi-Fi";
 const String START_HINT_TOUCH = "Przytrzymaj BOOT 2 s lub ekran 5 s";
 const String START_HINT_BOOT = "Przytrzymaj BOOT 2 s";
 const String START_HINT_SETTINGS = "aby wejść do ustawień";
+const String MENU_TITLE = "Menu";
+const String MENU_CALENDAR = "Kalendarz";
+const String MENU_CLOCK = "Zegar";
+const String MENU_AIR = "Powietrze";
+const String MENU_DETAILS = "Szczegóły";
+const String MENU_CHARTS = "Wykresy";
+const String MENU_HELP = "Pomoc";
+const String MENU_HINT = "Dotknij poza kafelkami: powrót";
 const String HELP_TITLE = "Gesty / Pomoc";
 const String HELP_TEXT[] = {
   "Ekran główny", "",
-  "Zegar, lewa strona", "kalendarz",
-  "Zegar, prawa strona", "zegar analogowy",
-  "Ikona pogody", "jakość powietrza",
-  "Temperatura i wiatr", "wykresy",
+  "Dotknięcie", "menu",
   "Prognoza 4 dni", "odśwież pogodę",
-  "Słońce / księżyc", "ustawienia",
   "Wykresy i kalendarz", "",
   "Wykres, góra", "drugi wykres",
   "Wykres, dół", "powrót",
   "Kalendarz, góra / dół", "miesiąc",
   "Kalendarz, środek", "powrót",
-  "Powietrze i szczegóły", "",
-  "Ekran, góra", "drugi ekran",
-  "Ekran, dół", "powrót",
   "Ustawienia i listy", "",
   "Wiersz ustawień", "dotknij, by zmienić",
   "Pasek po prawej", "przewija listę",
@@ -107,10 +107,8 @@ const String AIR_SHORT = "krótko";
 const String AIR_NO = "nie";
 const String AIR_LIMIT = "ogranicz";
 const String AIR_SOURCE = "Dane: OpenWeatherMap, skala GIOŚ";
-const String AIR_HINT = "Góra: szczegóły | Dół: powrót";
 
 const String DETAILS_TITLE = "Szczegóły i astronomia";
-const String DETAILS_HINT = "Góra: powietrze | Dół: powrót";
 const String DETAILS_WEATHER = "Pogoda";
 const String DETAILS_FEELS = "Odczuwalna";
 const String DETAILS_WIND = "Wiatr (porywy)";

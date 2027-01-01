@@ -46,7 +46,6 @@ const String SETTINGS_UNITS_IMPERIAL = "°F, mph";
 const String SETTINGS_INTERVAL = "Update";
 const String SETTINGS_CALIBRATION = "Touch calibration";
 const String SETTINGS_WIFI = "Wi-Fi and API key";
-const String SETTINGS_HELP = "Gestures / Help";
 const String SETTINGS_ON = "On";
 const String SETTINGS_OFF = "Off";
 const String SETTINGS_RUN = "Run";
@@ -64,23 +63,24 @@ const String HOLD_HINT = "Keep holding: Wi-Fi portal";
 const String START_HINT_TOUCH = "Hold BOOT 2 s or the screen 5 s";
 const String START_HINT_BOOT = "Hold BOOT 2 s";
 const String START_HINT_SETTINGS = "to open the settings";
+const String MENU_TITLE = "Menu";
+const String MENU_CALENDAR = "Calendar";
+const String MENU_CLOCK = "Clock";
+const String MENU_AIR = "Air quality";
+const String MENU_DETAILS = "Details";
+const String MENU_CHARTS = "Charts";
+const String MENU_HELP = "Help";
+const String MENU_HINT = "Touch outside the tiles: back";
 const String HELP_TITLE = "Gestures / Help";
 const String HELP_TEXT[] = {
   "Main screen", "",
-  "Clock, left side", "calendar",
-  "Clock, right side", "analog clock",
-  "Weather icon", "air quality",
-  "Temperature, wind", "charts",
+  "Touch", "menu",
   "4 day forecast", "refresh weather",
-  "Sun / moon", "settings",
   "Charts and calendar", "",
   "Chart, top", "other chart",
   "Chart, bottom", "back",
   "Calendar, top / bottom", "month",
   "Calendar, middle", "back",
-  "Air and details", "",
-  "Screen, top", "other screen",
-  "Screen, bottom", "back",
   "Settings and lists", "",
   "Settings row", "touch to change",
   "Bar on the right", "scrolls the list",
@@ -107,10 +107,8 @@ const String AIR_SHORT = "briefly";
 const String AIR_NO = "no";
 const String AIR_LIMIT = "limit";
 const String AIR_SOURCE = "Data: OpenWeatherMap, Polish GIOS scale";
-const String AIR_HINT = "Top: details | Bottom: back";
 
 const String DETAILS_TITLE = "Details and astronomy";
-const String DETAILS_HINT = "Top: air quality | Bottom: back";
 const String DETAILS_WEATHER = "Weather";
 const String DETAILS_FEELS = "Feels like";
 const String DETAILS_WIND = "Wind (gusts)";

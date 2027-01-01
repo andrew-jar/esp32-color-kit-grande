@@ -47,7 +47,6 @@ const String SETTINGS_UNITS_IMPERIAL = "°F, mph";
 const String SETTINGS_INTERVAL = "Aktualisierung";
 const String SETTINGS_CALIBRATION = "Touch-Kalibrierung";
 const String SETTINGS_WIFI = "WLAN und API-Schlüssel";
-const String SETTINGS_HELP = "Gesten / Hilfe";
 const String SETTINGS_ON = "An";
 const String SETTINGS_OFF = "Aus";
 const String SETTINGS_RUN = "Starten";
@@ -65,23 +64,24 @@ const String HOLD_HINT = "Weiter halten: WLAN-Portal";
 const String START_HINT_TOUCH = "BOOT 2 s oder Display 5 s halten";
 const String START_HINT_BOOT = "BOOT 2 s halten";
 const String START_HINT_SETTINGS = "für die Einstellungen";
+const String MENU_TITLE = "Menü";
+const String MENU_CALENDAR = "Kalender";
+const String MENU_CLOCK = "Uhr";
+const String MENU_AIR = "Luftqualität";
+const String MENU_DETAILS = "Details";
+const String MENU_CHARTS = "Diagramme";
+const String MENU_HELP = "Hilfe";
+const String MENU_HINT = "Außerhalb der Kacheln: zurück";
 const String HELP_TITLE = "Gesten / Hilfe";
 const String HELP_TEXT[] = {
   "Hauptbildschirm", "",
-  "Uhr, linke Seite", "Kalender",
-  "Uhr, rechte Seite", "Analoguhr",
-  "Wettersymbol", "Luftqualität",
-  "Temperatur, Wind", "Diagramme",
+  "Berühren", "Menü",
   "4-Tage-Vorhersage", "Wetter laden",
-  "Sonne / Mond", "Einstellungen",
   "Diagramme und Kalender", "",
   "Diagramm, oben", "anderes Diagramm",
   "Diagramm, unten", "zurück",
   "Kalender, oben / unten", "Monat",
   "Kalender, Mitte", "zurück",
-  "Luft und Details", "",
-  "Bildschirm, oben", "anderer Bildschirm",
-  "Bildschirm, unten", "zurück",
   "Einstellungen, Listen", "",
   "Einstellungszeile", "tippen = ändern",
   "Leiste rechts", "scrollt die Liste",
@@ -108,10 +108,8 @@ const String AIR_SHORT = "kurz";
 const String AIR_NO = "nein";
 const String AIR_LIMIT = "einschränken";
 const String AIR_SOURCE = "Daten: OpenWeatherMap, polnische GIOS-Skala";
-const String AIR_HINT = "Oben: Details | Unten: zurück";
 
 const String DETAILS_TITLE = "Details und Astronomie";
-const String DETAILS_HINT = "Oben: Luftqualität | Unten: zurück";
 const String DETAILS_WEATHER = "Wetter";
 const String DETAILS_FEELS = "Gefühlt";
 const String DETAILS_WIND = "Wind (Böen)";
