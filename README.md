@@ -27,9 +27,9 @@ Projekt bazuje na oryginalnym repozytorium ThingPulse (`esp32-weather-station-to
 ## Szybki start
 
 ### Wariant A: gotowe pliki (bez kompilacji)
-Z zakładki [Releases](https://github.com/andrew-jar/esp32-color-kit-grande/releases) pobierz wszystkie pliki wydania do jednego katalogu: `bootloader.bin`, `partitions.bin`, `boot_app0.bin`, `firmware.bin`, `littlefs.bin` (grafiki), `esptool.exe` oraz `flash.bat`.  Uwaga: `firmware.bin` jest zbudowany dla jednego typu dotyku (patrz opis wydania), a przy innym dotyku trzeba skompilować program samodzielnie (wariant B).
+Z zakładki [Releases](https://github.com/andrew-jar/esp32-color-kit-grande/releases) pobierz wszystkie pliki wydania do jednego katalogu: `bootloader.bin`, `partitions.bin`, `boot_app0.bin`, `firmware.bin`, `littlefs.bin` (grafiki), `esptool.exe` oraz `flash.bat`. Uwaga: `firmware.bin` jest zbudowany dla jednego typu dotyku (patrz opis wydania), a przy innym dotyku trzeba skompilować program samodzielnie (wariant B).
 
-1. Podłącz ESP32 kablem USB i uruchom `flash.bat` (trzeba wskazać port). Jeśli skrypt zawiesi się na „Connecting...”, przytrzymaj przycisk BOOT.
+1. Podłącz ESP32 kablem USB i uruchom `flash.bat`. Skrypt pokaże listę dostępnych portów COM: wpisz numer portu płytki (np. `5`) lub `X`, aby wyjść. Jeśli zawiesi się na „Connecting...”, przytrzymaj przycisk BOOT.
 2. Dalej przejdź do kroku 4 poniżej (portal Wi‑Fi).
 
 Skrypt wgrywa pliki pod te adresy (to samo możesz zrobić ręcznie przez `esptool`):
@@ -148,7 +148,7 @@ Zegar nocny (w ustawionych godzinach, po 30 s bez dotyku):
 
 <img height="600" alt="zegar nocny" src="docs/zegar_nocny.jpg" />
 
-#### Najnowsze zmiany (v1.2.2 → v1.9.0)
+#### Najnowsze zmiany (v1.2.2 → v1.9.1)
 - **1.3.0** – ekran „Gesty / Pomoc” w ustawieniach oraz przewijanie listy ustawień.
 - **1.3.1** – podpowiedzi przy przytrzymaniu BOOT: po 2 s „Puść = portal Wi‑Fi”, po 5 s „Puść = kalibracja dotyku”.
 - **1.3.2** – ekran pomocy w grupach, podpowiedzi BOOT także zaraz po starcie (można wtedy od razu uruchomić kalibrację), polskie komunikaty startowe i podpowiedź przytrzymania.
@@ -162,6 +162,8 @@ Zegar nocny (w ustawionych godzinach, po 30 s bez dotyku):
 - **1.8.0** – lepsza obsługa braku pogody: aktualizacje w tle ze starymi danymi na ekranie, kolor kreski pokazuje błąd, „Dane z …” zamiast opisu przy bardzo starych danych, ponowne łączenie z Wi‑Fi bez portalu w trakcie pracy, trzy próby połączenia po starcie.
 - **1.8.1** – poprawka: nieudane pobranie (np. router już działa, ale internet jeszcze nie) nie jest już uznawane za udane i nie zapisuje starych danych do historii.
 - **1.9.0** – edytor czasu `HH:MM` dla „Przyciemnij od/do” i „Zegar od/do” (strzałki góra/dół dla godzin i minut), zakresy przyciemniania i zegara nocnego działają teraz z dokładnością do minut; odświeżony wygląd ekranu edytora.
+- **1.9.1** – poprawka zegara nocnego: po zmianie daty (np. o północy) dolna linia z nazwą dnia i datą nie zostawia już „duchów” starego napisu.
+- Szybki start: gotowe pliki do wgrania (`esptool.exe` i `flash.bat`) w zakładce Releases.
 
 ### 4) Obsługa dotyku (FT6236 i XPT2046)
 Typ dotyku wybiera się raz w pliku `src/settings.h` (to ustawienie kompilacji, nie zmienia się razem z siecią Wi‑Fi):

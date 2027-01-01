@@ -2108,7 +2108,8 @@ void updateNightClock() {
   if (weekday <= 6) {
     String dateText = String(WEEKDAYS[weekday]) + " " + getCurrentTimestamp(UI_DATE_FORMAT);
     if (dateText != nightClockDateShown) {
-      tft.fillRect(0, 270, tft.width(), 40, TFT_BLACK);
+      // the text is drawn from y=290 and its descenders (and Polish diacritics) reach well below y=310, so clear to the bottom edge
+      tft.fillRect(0, 270, tft.width(), tft.height() - 270, TFT_BLACK);
       ofr.setFontSize(24);
       ofr.cdrawString(dateText.c_str(), centerWidth, 290, tft.color565(120, 120, 120), TFT_BLACK);
       nightClockDateShown = dateText;
